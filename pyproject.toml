@@ -17,8 +17,8 @@ dependencies = [
     "huggingface-hub>=0.30",
     "tqdm",
     "rich>=13",
-    "fastapi>=0.115",
-    "uvicorn>=0.30",
+    "fastapi>=0.165",
+    "uvicorn>=0.55",
 ]
 
 # Each extra names its torch without a floor, so installing one into an environment
