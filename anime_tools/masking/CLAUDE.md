@@ -17,7 +17,21 @@ are inverses over it (`tests/test_registry_requests.py` round-trips every one, a
 must read back as a default request). Validation lives in `__post_init__`; the CLIs in `cli/` are
 shells that parse, build the request, and turn its `ValueError` into `parser.error`. `load_sam3`
 caches per process on its arguments, so a second pass in one interpreter reuses the model.
-`__init__.py` exposes all four names lazily.
+`__init__.py` exposes all eight names lazily.
+
+## One prompt on one image
+
+`grounder.py::Sam3Grounder` is the library call under every SAM3 pass:
+`Sam3Grounder.load(device=, floor=)` (the catalog checkpoint by default, fetched when missing;
+`floor` is the processor's own confidence floor) and `ground(image, prompt | [prompts],
+threshold=)` → a `Detection` per instance, the image encoded once and each prompt's raw
+detections kept until a different image object is grounded. A prompt is text or a loaded soft
+prompt. `detection.py` (numpy only) holds what it returns — `Detection` (box, score, `(H, W)`
+bool mask, `source`), `mask_box_fill`, `union_mask` — and `stages/instance_detection.py`
+re-exports the first two, so the record lives on this side of the seam. `sam.py` unions what the
+grounder returns, `stages/detector.py::build_detect_fn` gates it per retry (relabelling its
+subject `"subject"`), and `cli/probe_sam_masks.py` prints and draws it; none of them unpacks a
+processor output itself. The trainer imports the grounder (`contract.TRAINER_IMPORTS`).
 
 ## Two private cores
 
@@ -32,7 +46,7 @@ caches per process on its arguments, so a second pass in one interpreter reuses 
   here reaches into `stages/` (`tests/test_boundary.py`).
 - `_sam3.py` is the only place SAM3 is constructed, and the home of
   `ground_with_soft_prompt` (a soft prompt is the text encoder's output, so the encode is
-  skipped) and `detect_union`. It installs the `np.bool`
+  skipped). It installs the `np.bool`
   alias sam3 needs as an import side effect, with sam3 imports deferred into functions so
   importing it stays torch-free. Two more shims run inside those functions: `stub_edt_kernel`
   pre-seeds `sam3.model.edt` (the one module that imports triton, which has no macOS build) with a
@@ -51,7 +65,7 @@ caches per process on its arguments, so a second pass in one interpreter reuses 
 
 The SAM3 mask CLI takes one list, `--masks ROLE:KIND:VALUE …` (`MaskPrompt`: role `keep` /
 `ignore`, kind `text` / `soft`; the value is everything after the second colon). A soft entry is
-a prompt file `sam.py::_resolve_prompts` loads once per path, and `detect_union` takes text and
+a prompt file `sam.py::_resolve_prompts` loads once per path, and `Sam3Grounder.ground` takes text and
 loaded soft prompts in one list. The default is `keep:soft:<the shipped girl embed>`, which falls
 back to the text `girl` when the file is missing; an empty list is the one argv the stage
 refuses. The field carries `kind="masks"` metadata (`_request.KIND`), so the GUI draws it as a
@@ -70,4 +84,4 @@ its own tree (`masks_sam`) rather than the `masks` root, so a hand-made tree lis
 merge time cannot overwrite a SAM3 mask at the same relative path. Both hang off `MASK_SETTING`
 (`mask_root`) in `gui/stages.py`.
 
-Tests: `test_masking_requests`, `test_masking_plan`, `test_sam3_import`.
+Tests: `test_masking_requests`, `test_masking_plan`, `test_sam3_import`, `test_sam3_grounder`.

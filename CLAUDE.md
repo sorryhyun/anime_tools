@@ -147,7 +147,10 @@ Each of these is implemented in one package but bites from any of them.
   (the `{stem}.*.txt` files that are not captions), `REPLAY_REPORT_NAME`, `GATE_ATTR` (the
   stamp the generated parser leaves on a drawer's argparse group), `ReplaySpec` + `REPLAY_SHAPES`,
   `CONTRACT_VERSION`. Anything the GUI server or the trainer needs without importing a stage goes
-  here; the stage re-exports it.
+  here; the stage re-exports it. `TRAINER_IMPORTS` lists every library name the trainer imports
+  — `_hf`, `_walk`, `_json`, `_env`, `stages._models`, `masking._masks` among them: an underscore
+  module listed there is supported under that name, so renaming one is a contract change, and
+  `tests/test_trainer_imports.py` resolves every row. A new trainer import is a new row.
 - `buckets.py` (torch-free, numpy-free): the free-fit token-band geometry — the owner
   since 2026-09-03: the trainer's `library/datasets/buckets.py` re-exports these names, so
   `stages/resize.py` and the trainer's `make preprocess-resize` land an image on the same

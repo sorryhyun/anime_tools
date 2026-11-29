@@ -12,27 +12,16 @@ one way: a stage reaches into ``masking``, never the reverse.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image
 
 from anime_tools import _boxes
 
-
-@dataclass(frozen=True)
-class Detection:
-    """One detected subject: box in pixels, score, and optional instance mask.
-
-    ``source`` is which pass produced the box — ``"subject"`` for the ``girl``
-    prompt, else the part prompt itself — and rides into the report.
-    """
-
-    box: tuple[float, float, float, float]
-    score: float
-    mask: np.ndarray | None = None
-    source: str = "subject"
-
+# The record a grounding pass returns is masking's (``masking/detection.py``,
+# numpy only): ``source`` is ``"subject"`` for the subject prompt here, else the
+# part prompt itself, and rides into the report.
+from anime_tools.masking.detection import Detection, mask_box_fill
 
 # The geometry is the package's one spelling (``anime_tools/_boxes.py``),
 # re-exported under the names the position stage's ``__all__`` publishes.
@@ -76,29 +65,6 @@ def mask_containment(a: Detection, b: Detection) -> float | None:
     if smallest <= 0:
         return None
     return float(np.logical_and(ma, mb).sum()) / smallest
-
-
-def mask_box_fill(det: Detection) -> float | None:
-    """Fraction of the detection's own box that its mask actually claims.
-
-    ``None`` when the detection carries no mask (stub tests, part boxes) so
-    callers can fall back to score-only behaviour.
-    """
-    if det.mask is None:
-        return None
-    mask = np.asarray(det.mask)
-    if mask.ndim == 3:
-        mask = mask[0]
-    height, width = mask.shape
-    x1, y1, x2, y2 = det.box
-    window = (
-        mask[
-            max(0, int(y1)) : min(height, int(y2)),
-            max(0, int(x1)) : min(width, int(x2)),
-        ]
-        > 0.5
-    )
-    return float(window.mean()) if window.size else 0.0
 
 
 def dedupe_detections(

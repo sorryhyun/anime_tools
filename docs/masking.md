@@ -186,7 +186,9 @@ under is simply skipped on CPU.
 | `anime_tools/masking/sam.py` | `run_sam_masks`: keep / ignore passes, soft-prompt loading |
 | `anime_tools/masking/merge.py` | `run_merge_masks`: `(rel_dir, name)`-keyed pixel-wise minimum |
 | `anime_tools/masking/_masks.py` | Layout and polarity: `mask_name`, `mask_path_for`, `plan_mask_jobs`, `write_mask` / `write_ignore_mask`, `iter_masks`, `mask_run` |
-| `anime_tools/masking/_sam3.py` | The only SAM3 construction: `load_sam3` (cached), `detect_union` (text and soft prompts in one list), `ground_with_soft_prompt`, `prompt_list`, the numpy / triton / CPU shims |
+| `anime_tools/masking/_sam3.py` | The only SAM3 construction: `load_sam3` (cached), `ground_with_soft_prompt`, `prompt_list`, the numpy / triton / CPU shims |
+| `anime_tools/masking/grounder.py` | `Sam3Grounder`: one prompt (or a list, text and soft mixed) on one image → a `Detection` per instance, the image encoded once; what the mask stage, the position/audit detector and the probe sit on |
+| `anime_tools/masking/detection.py` | `Detection`, `mask_box_fill`, `union_mask` (numpy only) |
 | `anime_tools/masking/cli/{generate_masks,merge_masks}.py` | One-line shells over the requests |
 | `anime_tools/workspace/__init__.py` | `MASKS_SAM` / `MASKS` — the two trees |
 | `anime_tools/gui/stages.py` | `MASK_SETTING` / `MASK_FIELDS` / `mask_subpath`: the one Settings root |

@@ -154,13 +154,18 @@ def _source_stamp(path: Path) -> tuple[int, int]:
     return (st.st_size, st.st_mtime_ns)
 
 
-def _load_512(image_path: Path) -> torch.Tensor:
-    """PIL → [3, 512, 512] in [-1, 1] (PE's Normalize(0.5, 0.5))."""
+def load_512(image_path: Path) -> torch.Tensor:
+    """PIL → [3, 512, 512] in [-1, 1] (PE's Normalize(0.5, 0.5)): what the
+    feature cache embeds, and what a consumer scoring against it feeds the tower
+    (public for the trainer, ``contract.TRAINER_IMPORTS``)."""
     with Image.open(image_path) as im:
         im = im.convert("RGB").resize((PE_NATIVE, PE_NATIVE), Image.BILINEAR)
         arr = np.asarray(im, dtype=np.float32) / 255.0  # [H, W, 3] in [0, 1]
     t = torch.from_numpy(arr).permute(2, 0, 1)  # [3, H, W]
     return t * 2.0 - 1.0
+
+
+_load_512 = load_512  # the name before 0.19; the trainer imported it
 
 
 @runtime_checkable
@@ -264,7 +269,7 @@ def embed_members(
     pin = embedder.device.type == "cuda"
     loader = torch.utils.data.DataLoader(
         # Decode+resize on the workers; any failed decode is a skipped row.
-        DecodeDataset([m.image_path for m in todo], _load_512, PE_NATIVE),
+        DecodeDataset([m.image_path for m in todo], load_512, PE_NATIVE),
         batch_size=batch_size,
         num_workers=min(num_workers, len(todo)),
         pin_memory=pin,

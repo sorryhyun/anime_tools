@@ -23,8 +23,16 @@ it needs no symbol patching, and returns a block's line breaks as ``\\n``
 What it is not: a page reader. Feed it the crops a detector has already
 boxed — the AnimeText text-block detector (:mod:`anime_tools.ocr.animetext`,
 the OCR stage's detector: balloon lines and the SFX on the artwork alike);
-:meth:`OcrReader.read_boxes_scored` cuts the padded crops for you. Batch by area: a
-1.9 B-parameter model at ~0.25 s per crop is the run's whole wall.
+:meth:`OcrReader.read_boxes_scored` cuts the padded crops for you. A caller that
+cuts its own (:meth:`OcrReader.read_scored`) cuts them with :meth:`OcrReader.crop` /
+:meth:`OcrReader.crop_rect`, the one spelling of the margin a version was trained on —
+a margin written into a consumer stays the one it had when it was written. Batch by
+area: a 1.9 B-parameter model at ~0.25 s per crop is the run's whole wall.
+
+To score a known text on a crop rather than read one (teacher forcing),
+:meth:`OcrReader.encode` builds the same processor batch the read does with the text
+and EOS appended and the labels masked, and :meth:`OcrReader.score` gives each label
+token's probability under it.
 
 Every read passes :func:`guard`: an empty decode and a read longer than
 :func:`length_cap` for the crop's area come back as ``None``. A repeat is not
@@ -98,6 +106,13 @@ TIGHT_PAD_SHORT_FRAC = 0.3
 TIGHT_PAD_PX = 4
 """The margin of v7: min(0.12 · long side, 0.3 · short side, 4 px). Its training crops were detector boxes cut this way; the 12 % margin pulls a
 neighbouring line into a quarter of the COO SFX crops."""
+
+DEFAULT_ATTN = "sdpa"
+"""The attention implementation :meth:`OcrReader.load` asks transformers for."""
+
+IGNORE_INDEX = -100
+"""The label of a position that is not scored (the prompt, the image, padding):
+what :meth:`OcrReader.encode` writes and a cross-entropy's ``ignore_index``."""
 
 MAX_NEW_TOKENS = 200
 """The tokenizer spends about one token per CJK character; COO's longest
@@ -310,6 +325,13 @@ def crop_box(bgr, box: Sequence[int], pad: float = CROP_PAD, *, tight: bool = Fa
     return bgr[y0:y1, x0:x1]
 
 
+def _by_area(crops: Sequence) -> list[int]:
+    """Crop indices, smallest area first: batches of like-sized crops pad least."""
+    return sorted(
+        range(len(crops)), key=lambda i: crops[i].shape[0] * crops[i].shape[1]
+    )
+
+
 @cache
 def _greedy_recorder() -> type:
     """The logits processor that records the greedy maximum per step.
@@ -421,6 +443,7 @@ class OcrReader:
     batch_size: int = 16
     min_edge: int = 28
     version: str = DEFAULT_VERSION
+    attn: str = DEFAULT_ATTN
 
     @classmethod
     def load(
@@ -432,6 +455,7 @@ class OcrReader:
         batch_size: int = 16,
         fetch: bool = True,
         version: str = DEFAULT_VERSION,
+        attn: str = DEFAULT_ATTN,
     ) -> OcrReader:
         """Base + tower adapter merged + fine-tuned LM layers, in bf16 on ``device``
         (auto when ``None``).
@@ -440,6 +464,9 @@ class OcrReader:
         fetched when missing (``fetch=False`` raises :class:`OcrReaderWeightsMissing`
         instead). A dir passed explicitly is used as is. ``version`` picks the
         reader (:data:`READER_VERSIONS`): its catalog row and its crop margin.
+        ``attn`` is the attention implementation transformers loads the model
+        with (``"sdpa"``, ``"flash_attention_2"``, ``"eager"``), kept as
+        :attr:`attn`.
 
         bf16 holds on every device, MPS included — measured 2026-09-09 at 860 ms
         a crop there against a CPU's 4960, same decodes.
@@ -467,7 +494,7 @@ class OcrReader:
             model = AutoModelForImageTextToText.from_pretrained(
                 str(base),
                 dtype=torch.bfloat16,
-                attn_implementation="sdpa",
+                attn_implementation=attn,
                 # the base checkpoint stores a separate lm_head
                 tie_word_embeddings=False,
             )
@@ -490,6 +517,7 @@ class OcrReader:
             batch_size=batch_size,
             min_edge=int(processor.image_processor.size["shortest_edge"]),
             version=version,
+            attn=attn,
         )
 
     @property
@@ -497,6 +525,27 @@ class OcrReader:
         """Whether boxes are cut with :func:`tight_pad_box` (v8, v8_preview, v7) rather
         than :data:`CROP_PAD` (v6)."""
         return self.version != V6
+
+    def crop_rect(
+        self, box: Sequence[int], width: int, height: int
+    ) -> tuple[int, int, int, int]:
+        """``(x0, y0, x1, y1)``: the rectangle this reader is given for a detector
+        box on a ``width`` × ``height`` page — :func:`tight_pad_box` from v7 on,
+        :func:`pad_box` at :data:`CROP_PAD` for v6. The margin is the version's,
+        the one it was trained on; :meth:`crop` and every ``read_*_scored`` cut
+        through here."""
+        if self.tight:
+            return tight_pad_box(box, width, height)
+        return pad_box(box, width, height)
+
+    def crop(self, bgr, box: Sequence[int]):
+        """The crop of ``box`` on the page ``bgr`` as this reader reads it
+        (:meth:`crop_rect`), or ``None`` when it is empty."""
+        h, w = bgr.shape[:2]
+        x0, y0, x1, y1 = self.crop_rect(box, w, h)
+        if x1 <= x0 or y1 <= y0:
+            return None
+        return bgr[y0:y1, x0:x1]
 
     @cached_property
     def prompt(self) -> str:
@@ -517,6 +566,97 @@ class OcrReader:
             tokenize=False,
         )
 
+    def _processor_batch(self, crops: Sequence, text: list[str]):
+        """The processor call of every read: BGR crops as RGB images beside
+        ``text``, left-padded, at the reader's pixel budget."""
+        from PIL import Image
+
+        return self.processor(
+            text=text,
+            images=[Image.fromarray(c[:, :, ::-1]) for c in crops],
+            padding=True,
+            padding_side="left",
+            return_tensors="pt",
+            images_kwargs={
+                "size": {"shortest_edge": self.min_edge, "longest_edge": MAX_PIXELS}
+            },
+        )
+
+    def encode(self, crops: Sequence, texts: Sequence[str] | None = None):
+        """The processor batch the reader reads ``crops`` (BGR ``uint8``) from,
+        on :attr:`device`.
+
+        Without ``texts`` it is exactly what :meth:`read_raw_scored` hands
+        ``generate``. With them, each crop's text and the EOS follow its prompt,
+        and the batch carries ``labels``: the text's token ids and the EOS's at
+        their positions, :data:`IGNORE_INDEX` everywhere else. Padding is on the
+        left, so every row's labels end at the last column — a forward with
+        ``logits_to_keep=K`` (K = the longest label run + 1) covers them all,
+        ``logits[:, :-1]`` against ``labels[:, -(K - 1):]``.
+
+        The labels are the tail that tokenizing ``text + EOS`` alone gives. Where
+        the text's first token merged with the prompt's last, so that tail is not
+        in the row, they are everything past the prompt's own length instead — as
+        the training collate takes them.
+        """
+        import torch
+
+        if texts is None:
+            return self._processor_batch(crops, [self.prompt] * len(crops)).to(
+                self.device
+            )
+        if len(texts) != len(crops):
+            raise ValueError(f"{len(crops)} crops, {len(texts)} texts")
+        tok = self.processor.tokenizer
+        enc = self._processor_batch(
+            crops, [self.prompt + t + tok.eos_token for t in texts]
+        )
+        ids = enc["input_ids"]
+        labels = torch.full_like(ids, IGNORE_INDEX)
+        for r, t in enumerate(texts):
+            tail = tok(t + tok.eos_token, add_special_tokens=False).input_ids
+            if ids[r, -len(tail) :].tolist() == tail:
+                labels[r, -len(tail) :] = ids[r, -len(tail) :]
+                continue
+            n_prompt = self._processor_batch([crops[r]], [self.prompt])[
+                "input_ids"
+            ].shape[-1]
+            n = int(enc["attention_mask"][r].sum()) - n_prompt
+            labels[r, -n:] = ids[r, -n:]
+        enc["labels"] = labels
+        return enc.to(self.device)
+
+    def score(self, crops: Sequence, texts: Sequence[str]) -> list[list[float]]:
+        """How sure the reader is of a known text on each crop: per crop, the
+        probability it puts on each of the text's tokens and then on the EOS,
+        teacher-forced (:meth:`encode`), in input order. No gradient; a
+        differentiable loss builds its own forward over :meth:`encode`.
+
+        The product of a row is the probability of the whole read; its last
+        entry is how sure the reader is that the text ends there.
+        """
+        import torch
+
+        if len(texts) != len(crops):
+            raise ValueError(f"{len(crops)} crops, {len(texts)} texts")
+        out: list[list[float]] = [[] for _ in crops]
+        order = _by_area(crops)
+        for s in range(0, len(order), self.batch_size):
+            idx = order[s : s + self.batch_size]
+            enc = self.encode([crops[i] for i in idx], [texts[i] for i in idx])
+            labels = enc.pop("labels")
+            keep = int((labels != IGNORE_INDEX).sum(1).max()) + 1
+            with torch.inference_mode():
+                logits = self.model(**enc, logits_to_keep=keep).logits[:, :-1]
+                tgt = labels[:, -(keep - 1) :]
+                logp = logits.float().log_softmax(-1)
+                picked = logp.gather(-1, tgt.clamp_min(0)[..., None])[..., 0].exp()
+            for i, row, mask in zip(
+                idx, picked.cpu(), (tgt != IGNORE_INDEX).cpu(), strict=True
+            ):
+                out[i] = row[mask].tolist()
+        return out
+
     def read_raw_scored(self, crops: Sequence) -> list[tuple[str, float]]:
         """Every crop's raw decode with its confidence (BGR ``uint8`` arrays
         in, ``(text, confidence)`` out), in input order. Unguarded — :meth:`read_scored` is the one to call.
@@ -528,32 +668,18 @@ class OcrReader:
         ``output_scores`` would keep.
         """
         import torch
-        from PIL import Image
         from transformers import LogitsProcessorList
 
         if not crops:
             return []
         greedy = _greedy_recorder()
-        order = sorted(
-            range(len(crops)), key=lambda i: crops[i].shape[0] * crops[i].shape[1]
-        )
+        order = _by_area(crops)
         out: list[tuple[str, float]] = [("", 0.0)] * len(crops)
         tok = self.processor.tokenizer
         skip = {tok.eos_token_id, tok.pad_token_id}
-        prompt = self.prompt
         for s in range(0, len(order), self.batch_size):
             idx = order[s : s + self.batch_size]
-            images = [Image.fromarray(crops[i][:, :, ::-1]) for i in idx]
-            inputs = self.processor(
-                text=[prompt] * len(images),
-                images=images,
-                padding=True,
-                padding_side="left",
-                return_tensors="pt",
-                images_kwargs={
-                    "size": {"shortest_edge": self.min_edge, "longest_edge": MAX_PIXELS}
-                },
-            ).to(self.device)
+            inputs = self.encode([crops[i] for i in idx])
             n = inputs["input_ids"].shape[-1]
             recorder = greedy()
             with torch.inference_mode():
@@ -584,20 +710,16 @@ class OcrReader:
             out.append(None if text is None else (text, conf))
         return out
 
-    def read_boxes_scored(
-        self, bgr, boxes: Sequence[Sequence[int]], pad: float = CROP_PAD
-    ) -> list:
-        """One page, many boxes: :func:`crop_box` each, :meth:`read_scored`
-        them all.
+    def read_boxes_scored(self, bgr, boxes: Sequence[Sequence[int]]) -> list:
+        """One page, many boxes: :meth:`crop` each, :meth:`read_scored` them all.
 
         One ``(text, confidence)`` or ``None`` per box (an empty box reads as
-        ``None``). v8, v8_preview and v7 cut their own tight margin (``pad`` is unused)."""
-        return self.read_pages_scored([(bgr, boxes)], pad)[0]
+        ``None``). The margin is the version's (:meth:`crop_rect`); there is no
+        ``pad`` to pass — 0.17 and earlier took one and ignored it from v7 on."""
+        return self.read_pages_scored([(bgr, boxes)])[0]
 
     def read_pages_scored(
-        self,
-        pages: Sequence[tuple[Any, Sequence[Sequence[int]]]],
-        pad: float = CROP_PAD,
+        self, pages: Sequence[tuple[Any, Sequence[Sequence[int]]]]
     ) -> list[list]:
         """Many pages in one read: ``[(bgr, boxes), …]`` in, one
         :meth:`read_boxes_scored` answer per page out.
@@ -614,7 +736,7 @@ class OcrReader:
         for p, (bgr, boxes) in enumerate(pages):
             out.append([None] * len(boxes))
             for i, box in enumerate(boxes):
-                crop = crop_box(bgr, box, pad, tight=self.tight)
+                crop = self.crop(bgr, box)
                 if crop is not None and crop.size:
                     crops.append(crop)
                     owners.append((p, i))
@@ -625,9 +747,11 @@ class OcrReader:
 
 __all__ = [
     "CROP_PAD",
+    "DEFAULT_ATTN",
     "DEFAULT_VERSION",
     "ELLIPSIS",
     "HEART_FOLD",
+    "IGNORE_INDEX",
     "LATIN_GLYPH_AREA",
     "MAX_NEW_TOKENS",
     "PROMPT",

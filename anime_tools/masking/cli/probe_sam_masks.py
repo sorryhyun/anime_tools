@@ -23,9 +23,10 @@ from anime_tools._json import write_json
 from anime_tools._walk import walk_images
 
 # Importing _sam3 also installs the `np.bool` alias sam3 needs before it loads.
-from anime_tools.masking._sam3 import add_checkpoint_arg, autocast, load_sam3
+from anime_tools.masking._sam3 import add_checkpoint_arg
+from anime_tools.masking.detection import Detection, mask_box_fill
+from anime_tools.masking.grounder import Sam3Grounder
 from anime_tools.masking.sam import load_image
-from anime_tools.stages.instance_detection import Detection, mask_box_fill
 
 COLORS = [
     (255, 60, 60),
@@ -126,35 +127,32 @@ def out_names(paths: list[Path]) -> list[str]:
 
 
 def probe_one(
-    processor,
-    state,
+    grounder: Sam3Grounder,
     image: Image.Image,
     prompt: str,
     *,
     verbose: bool,
     dump_dir: Path | None = None,
-) -> tuple[list[dict], np.ndarray, list]:
-    """Ground one prompt against an already-encoded image.
+) -> tuple[list[dict], np.ndarray, list[Detection]]:
+    """Ground one prompt on ``image`` (encoded once per image by the grounder).
 
-    Returns the per-proposal records, the colour overlay, and the raw boxes (the caller
-    draws them, so the overlay stays a pure mask render).
+    Returns the per-proposal records, the colour overlay, and the detections (the
+    caller draws their boxes, so the overlay stays a pure mask render).
     """
-    out = processor.set_text_prompt(prompt=prompt, state=state)
-    boxes, scores, masks = out["boxes"], out["scores"], out.get("masks")
-    if verbose:
-        print(f"    returned keys: {sorted(out.keys())}")
-    print(f"    instances: {len(boxes)}   masks present: {masks is not None}")
+    dets = grounder.ground(image, prompt)
+    print(
+        f"    instances: {len(dets)}   "
+        f"masks present: {any(d.mask is not None for d in dets)}"
+    )
 
     overlay = np.asarray(image).astype(np.float32)
     records: list[dict] = []
     canvas = image.width * image.height
 
-    for i, (box, score) in enumerate(zip(boxes, scores)):
-        import torch
-
-        coords = [float(v) for v in (box.tolist() if torch.is_tensor(box) else box)]
+    for i, det in enumerate(dets):
+        coords = list(det.box)
         rec = {
-            "score": round(float(score), 4),
+            "score": round(det.score, 4),
             "box": [round(v, 1) for v in coords],
             "area_frac": round(
                 max(0.0, coords[2] - coords[0])
@@ -165,39 +163,29 @@ def probe_one(
             "box_fill": None,
             "aligned": None,
         }
-        if masks is None or i >= len(masks):
-            print(f"    #{i} score={float(score):.4f} box={rec['box']}  mask=MISSING")
+        if det.mask is None:
+            print(f"    #{i} score={det.score:.4f} box={rec['box']}  mask=MISSING")
             records.append(rec)
             continue
 
-        m = masks[i]
-        raw = m.float().cpu().numpy() if torch.is_tensor(m) else np.asarray(m)
-        flat = raw[0] if raw.ndim == 3 else raw
-        aligned = flat.shape == (image.height, image.width)
-        binary = flat > 0.5
+        binary = np.asarray(det.mask, dtype=bool)
+        aligned = binary.shape == (image.height, image.width)
         # Same fill the pipeline's NMS tie-break sees, i.e. the number
         # `dedupe_detections` would have ranked on. It clamps the box to the *mask's*
         # shape, which is the point when `aligned` is False.
-        fill = mask_box_fill(
-            Detection(box=tuple(coords), score=float(score), mask=flat)
-        )
+        fill = mask_box_fill(det)
         rec["box_fill"] = round(fill or 0.0, 4)
         rec["aligned"] = bool(aligned)
         records.append(rec)
 
         if verbose:
-            print(f"    mask shape={raw.shape} dtype={raw.dtype}")
             print(
-                f"    values min={raw.min():.4f} max={raw.max():.4f} "
-                f"mean={raw.mean():.4f}"
-            )
-            print(
-                f"    2D shape={flat.shape} vs image (H,W)="
-                f"({image.height},{image.width})  "
+                f"    mask shape={binary.shape} fill={float(binary.mean()):.4f} "
+                f"vs image (H,W)=({image.height},{image.width})  "
                 f"{'ALIGNED' if aligned else '*** MISMATCH ***'}"
             )
         print(
-            f"    #{i} score={float(score):.4f} box={rec['box']} "
+            f"    #{i} score={det.score:.4f} box={rec['box']} "
             f"area={rec['area_frac']:.3f} fill={rec['box_fill']:.3f}"
             f"{'' if aligned else '  *** MASK MISALIGNED ***'}"
         )
@@ -211,17 +199,15 @@ def probe_one(
                 + np.array(COLORS[i % len(COLORS)], np.float32) * 0.55
             )
 
-    return records, overlay, boxes
+    return records, overlay, dets
 
 
-def render(overlay: np.ndarray, boxes, path: Path) -> None:
-    import torch
-
+def render(overlay: np.ndarray, dets: list[Detection], path: Path) -> None:
     composite = Image.fromarray(overlay.clip(0, 255).astype(np.uint8))
     draw = ImageDraw.Draw(composite)
-    for i, box in enumerate(boxes):
+    for i, det in enumerate(dets):
         color = COLORS[i % len(COLORS)]
-        coords = [float(v) for v in (box.tolist() if torch.is_tensor(box) else box)]
+        coords = list(det.box)
         draw.rectangle(coords, outline=color, width=6)
         draw.rectangle(
             [coords[0], coords[1], coords[0] + 44, coords[1] + 44], fill=color
@@ -245,10 +231,8 @@ def main() -> None:
         f"{len(paths)} image(s) x {len(prompts)} prompt(s): {[p for _, p in prompts]}"
     )
 
-    _model, processor = load_sam3(
-        resolve_path(args.checkpoint),
-        args.device,
-        confidence_threshold=args.threshold,
+    grounder = Sam3Grounder.load(
+        checkpoint=args.checkpoint, device=args.device, floor=args.threshold
     )
 
     summary: list[dict] = []
@@ -259,27 +243,24 @@ def main() -> None:
         print(f"\n=== {path}  size={image.size} (W,H)")
 
         entry: dict = {"image": str(path), "size": list(image.size), "prompts": {}}
-        with autocast(args.device):
-            state = processor.set_image(image)
-            for idx, (label, prompt) in enumerate(prompts):
-                print(f"  -- {label}: {prompt!r}")
-                records, overlay, boxes = probe_one(
-                    processor,
-                    state,
-                    image,
-                    prompt,
-                    verbose=verbose,
-                    dump_dir=out_dir if (args.dump_masks and idx == 0) else None,
-                )
-                entry["prompts"][label] = {
-                    "prompt": prompt,
-                    "n": len(records),
-                    "proposals": records,
-                }
-                render(overlay, boxes, out_dir / f"prompt_{label}.png")
-                if idx == 0:
-                    # The first prompt's render, also under the name older references use.
-                    render(overlay, boxes, out_dir / "overlay.png")
+        for idx, (label, prompt) in enumerate(prompts):
+            print(f"  -- {label}: {prompt!r}")
+            records, overlay, dets = probe_one(
+                grounder,
+                image,
+                prompt,
+                verbose=verbose,
+                dump_dir=out_dir if (args.dump_masks and idx == 0) else None,
+            )
+            entry["prompts"][label] = {
+                "prompt": prompt,
+                "n": len(records),
+                "proposals": records,
+            }
+            render(overlay, dets, out_dir / f"prompt_{label}.png")
+            if idx == 0:
+                # The first prompt's render, also under the name older references use.
+                render(overlay, dets, out_dir / "overlay.png")
         summary.append(entry)
         print(f"  wrote: {out_dir}")
 

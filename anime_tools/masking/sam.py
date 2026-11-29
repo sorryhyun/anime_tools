@@ -31,7 +31,9 @@ from anime_tools.masking._prompts import (
 )
 
 # Importing _sam3 also installs the `np.bool` alias sam3 needs before it loads.
-from anime_tools.masking._sam3 import autocast, detect_union, load_sam3
+from anime_tools.masking._sam3 import load_sam3
+from anime_tools.masking.detection import union_mask
+from anime_tools.masking.grounder import Sam3Grounder
 from anime_tools.masking.requests import MaskPrompt, SamMaskRequest
 
 
@@ -40,7 +42,7 @@ def load_image(path: Path) -> Image.Image:
 
 
 def _resolve_prompts(req: SamMaskRequest, device: str) -> tuple[list, list]:
-    """``(keep, ignore)`` as ``detect_union`` takes them: text as the string, soft
+    """``(keep, ignore)`` as :meth:`Sam3Grounder.ground` takes them: text as the string, soft
     as its loaded tensors. A soft entry naming the shipped default that is not
     downloaded falls back to the text it was learned from, as ``--prompt_embed``
     always has; any other missing file is an error before a model loads."""
@@ -67,16 +69,22 @@ def run_sam_masks(req: SamMaskRequest) -> MaskRun:
     kernel = np.ones((req.dilate,) * 2, dtype=np.uint8) if req.dilate > 0 else None
 
     print("Loading SAM3 model...")
+    # An empty --checkpoint is sam3's own HF fetch, which Sam3Grounder.load
+    # (catalog by default) does not spell; build over load_sam3 directly.
     model, processor = load_sam3(
         resolve_path(req.checkpoint) if req.checkpoint else None, device
     )
+    grounder = Sam3Grounder(model, processor, device)
     focus_prompts, ignore_prompts = _resolve_prompts(req, device)
 
-    def detect(state, prompts, shape) -> np.ndarray:
-        """This run's SAM3 pass: the shared union at this run's threshold."""
-        return detect_union(processor, model, state, prompts, shape, req.threshold)
+    def detect(image, prompts, shape) -> np.ndarray:
+        """This run's SAM3 pass: every prompt's instances at this run's
+        threshold, unioned. The grounder encodes the image once for both lists."""
+        return union_mask(
+            grounder.ground(image, prompts, threshold=req.threshold), shape
+        )
 
-    with mask_run(req) as run, autocast(device):
+    with mask_run(req) as run:
         # Prefetch images ahead of GPU to keep it saturated. ``run.workers`` is
         # the clamped pool size, so the depth is never zero.
         prefetch = min(run.workers, run.total)
@@ -85,7 +93,7 @@ def run_sam_masks(req: SamMaskRequest) -> MaskRun:
         ]
         save_futures = []
 
-        # One image at a time: ``processor.set_image`` is a single-image encode,
+        # One image at a time: SAM3's ``set_image`` is a single-image encode,
         # so an outer batch only held every inference state resident until its
         # detect loop drained — memory for no throughput. That is why the stage
         # has no ``--batch-size``; the I/O pool is what keeps the GPU fed.
@@ -104,16 +112,15 @@ def run_sam_masks(req: SamMaskRequest) -> MaskRun:
             image_path, mask_path = run.items[i]
             w, h = image.size
             run.advance()
-            inference_state = processor.set_image(image)
 
             ignore_mask = np.zeros((h, w), dtype=np.uint8)
             if ignore_prompts:
-                ignore_mask = detect(inference_state, ignore_prompts, (h, w))
+                ignore_mask = detect(image, ignore_prompts, (h, w))
                 if kernel is not None and ignore_mask.any():
                     ignore_mask = cv2.dilate(ignore_mask, kernel, iterations=1)
 
             if focus_prompts:
-                focus_mask = detect(inference_state, focus_prompts, (h, w))
+                focus_mask = detect(image, focus_prompts, (h, w))
                 if kernel is not None and focus_mask.any():
                     focus_mask = cv2.dilate(focus_mask, kernel, iterations=1)
                 if not focus_mask.any():

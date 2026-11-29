@@ -319,3 +319,139 @@ def test_added_tokens_load_into_the_spare_rows(tmp_path):
     assert torch.equal(model.emb.weight[10:12], rows["embed"])
     assert torch.equal(model.head.weight[10:12], rows["lm_head"])
     assert torch.equal(model.emb.weight[:10], before[:10])
+
+
+# ---- the reader's crop, and its inputs for a known text -------------------
+
+
+def _bare(version=reader.DEFAULT_VERSION, **kw):
+    return reader.OcrReader(
+        model=None, processor=None, device="cpu", version=version, **kw
+    )
+
+
+def test_the_crop_is_the_versions_margin():
+    box = (10, 10, 110, 60)
+    assert _bare().crop_rect(box, 200, 200) == reader.tight_pad_box(box, 200, 200)
+    assert _bare(reader.V7).crop_rect(box, 200, 200) == (6, 6, 114, 64)
+    assert _bare(reader.V6).crop_rect(box, 200, 200) == reader.pad_box(box, 200, 200)
+    bgr = np.zeros((200, 200, 3), np.uint8)
+    assert _bare().crop(bgr, box).shape == (58, 108, 3)
+    assert _bare(reader.V6).crop(bgr, box).shape == (72, 122, 3)
+    assert _bare().crop(bgr, (50, 20, 50, 20)) is None
+
+
+def test_a_page_read_cuts_through_the_readers_crop(monkeypatch):
+    seen = []
+    r = _bare(reader.V6)
+    monkeypatch.setattr(
+        r, "read_scored", lambda crops: seen.extend(crops) or [None] * len(crops)
+    )
+    bgr = np.zeros((200, 200, 3), np.uint8)
+    assert r.read_boxes_scored(bgr, [(10, 10, 110, 60), (5, 5, 5, 5)]) == [None, None]
+    assert [c.shape for c in seen] == [(72, 122, 3)]
+    with pytest.raises(TypeError):
+        r.read_boxes_scored(bgr, [(10, 10, 110, 60)], 0.2)
+
+
+def test_load_takes_the_attention_implementation():
+    import inspect
+
+    assert inspect.signature(reader.OcrReader.load).parameters["attn"].default == "sdpa"
+    assert _bare(attn="flash_attention_2").attn == "flash_attention_2"
+
+
+class _CharTok:
+    """One token a character, ``</s>`` one token, and ``:a`` merged into one —
+    the boundary case where the text's first token fuses with the prompt's last."""
+
+    eos_token, eos_token_id, pad_token_id = "</s>", 2, 0
+
+    def ids(self, text):
+        out, i = [], 0
+        while i < len(text):
+            if text.startswith("</s>", i):
+                out.append(2)
+                i += 4
+            elif text.startswith(":a", i):
+                out.append(999)
+                i += 2
+            else:
+                out.append(ord(text[i]))
+                i += 1
+        return out
+
+    def __call__(self, text, add_special_tokens=False):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(input_ids=self.ids(text))
+
+
+class _CharProc:
+    def __init__(self):
+        self.tokenizer = _CharTok()
+        self.calls = []
+
+    def apply_chat_template(self, *a, **kw):
+        return "P:"
+
+    def __call__(
+        self, *, text, images, padding, padding_side, return_tensors, images_kwargs
+    ):
+        import torch
+        from transformers import BatchFeature
+
+        self.calls.append((list(text), len(images), padding_side, images_kwargs))
+        rows = [self.tokenizer.ids(t) for t in text]
+        n = max(map(len, rows))
+        ids = torch.tensor([[0] * (n - len(r)) + r for r in rows])
+        mask = torch.tensor([[0] * (n - len(r)) + [1] * len(r) for r in rows])
+        return BatchFeature({"input_ids": ids, "attention_mask": mask})
+
+
+def test_encode_is_the_reads_batch_and_masks_the_labels():
+    pytest.importorskip("transformers")
+    r = _bare()
+    r.processor = _CharProc()
+    crops = [np.zeros((8, 8, 3), np.uint8), np.zeros((8, 8, 3), np.uint8)]
+    plain = r.encode(crops)
+    assert "labels" not in plain
+    text, n, side, kw = r.processor.calls[-1]
+    assert text == ["P:", "P:"] and n == 2 and side == "left"
+    assert kw == {
+        "size": {"shortest_edge": r.min_edge, "longest_edge": reader.MAX_PIXELS}
+    }
+
+    enc = r.encode(crops, ["xyz", "ab"])
+    labels = enc["labels"].tolist()
+    # "xyz": its tail is in the row; "ab": ":a" fused, so from the prompt's length
+    assert labels[0] == [-100, -100, ord("x"), ord("y"), ord("z"), 2]
+    assert labels[1] == [-100, -100, -100, -100, ord("b"), 2]
+    with pytest.raises(ValueError):
+        r.encode(crops, ["x"])
+
+
+def test_score_is_each_label_tokens_probability():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("transformers")
+    from types import SimpleNamespace
+
+    vocab, kept = 1000, []
+
+    def model(*, input_ids, attention_mask, logits_to_keep):
+        kept.append(logits_to_keep)
+        logits = torch.zeros(input_ids.shape[0], logits_to_keep, vocab)
+        # sure of the EOS, uniform elsewhere
+        logits[:, -2, 2] = 50.0
+        return SimpleNamespace(logits=logits)
+
+    r = _bare()
+    r.model, r.processor = model, _CharProc()
+    crops = [np.zeros((8, 8, 3), np.uint8), np.zeros((4, 4, 3), np.uint8)]
+    out = r.score(crops, ["xyz", "q"])
+    assert [len(p) for p in out] == [4, 2]
+    assert out[0][:3] == pytest.approx([1 / vocab] * 3, rel=1e-3)
+    assert out[1][0] == pytest.approx(1 / vocab, rel=1e-3)
+    # the last kept step predicts every row's EOS, whatever its length
+    assert out[0][3] == pytest.approx(1.0) and out[1][1] == pytest.approx(1.0)
+    assert kept == [5]  # the longest label run (xyz + EOS) + 1

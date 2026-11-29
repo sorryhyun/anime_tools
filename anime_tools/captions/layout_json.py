@@ -27,7 +27,7 @@ the canvas. The top-level ``bbox_coord_space`` / ``bbox_format`` keys appear
 only when some item has a box. Artists carry the Anima ``@`` (added to a bare KB artist name);
 ``@no-artist`` is an Anima sentinel and is left out. Danbooru meta tags that
 describe the pixels (``cropped``, ``scan``, ``jpeg artifacts``, … —
-``_VISUAL_META``) go to ``summary.caption``; the rest of the meta category stays
+``VISUAL_META``) go to ``summary.caption``; the rest of the meta category stays
 in ``summary.meta``. When the bag has a count tag (or ``no humans``), every
 meta or general tag ahead of the first one is front matter and goes to
 ``summary.meta`` (visual meta and KB-unknown tags included); a bag without one
@@ -63,7 +63,8 @@ from anime_tools.captions.taxonomy import (
 _META_KINDS = ("quality", "meta", "year", "safety")
 
 # Danbooru meta-category tags that describe what is in the image, not the post.
-_VISUAL_META = frozenset(
+# Public: the trainer's layout-caption cache reads it (contract.TRAINER_IMPORTS).
+VISUAL_META = frozenset(
     {
         "cropped",
         "scan",
@@ -83,6 +84,7 @@ _VISUAL_META = frozenset(
         "game cg",
     }
 )
+_VISUAL_META = VISUAL_META  # the name before 0.19; the trainer imported it
 
 # Canonical Anima rating → the binary MOSS reads.
 _SFW = {"safe": "sfw", "sensitive": "sfw", "nsfw": "nsfw", "explicit": "nsfw"}
@@ -113,7 +115,7 @@ def _summary(tags, kb: TagKnowledgeBase) -> dict:
     for i, (tag, kind) in enumerate(zip(tags, kinds)):
         if i < lead and kind in ("meta", "general"):
             meta["meta"].append(tag)
-        elif kind == "meta" and normalize_tag(tag) in _VISUAL_META:
+        elif kind == "meta" and normalize_tag(tag) in VISUAL_META:
             general.append(tag)
         elif kind == "safety":
             meta[kind].append(_SFW[canonical_rating(tag)])

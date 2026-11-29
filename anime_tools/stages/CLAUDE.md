@@ -78,8 +78,8 @@ enumerate stages without importing one, and a driver can go from a stage id to t
 followed by position in one process loads it once, and `release_models()` (exported from
 `stages`) empties that cache and SAM3's for a driver that runs stages in-process and then hands
 the GPU to another process (the trainer's daemon job does, before its VAE/TE children);
-`detector.py::build_detect_fn` builds the SAM3 detector from a `DetectionRequest` (the A/B,
-review and probe CLIs share it).
+`detector.py::build_detect_fn` builds the SAM3 detector from a `DetectionRequest` over
+`masking.Sam3Grounder` (the A/B, review and probe CLIs share it).
 
 ## The audit phase
 

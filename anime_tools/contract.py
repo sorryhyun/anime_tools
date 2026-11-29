@@ -87,6 +87,44 @@ PIXAI_BACKBONE_FILES = (
 )
 """What the pixai backbone loader pulls (``tagger_pipeline.py`` is the model code)."""
 
+# --- library names the trainer imports -------------------------------------
+TRAINER_IMPORTS: tuple[tuple[str, str], ...] = (
+    # shared helpers out of underscore modules: supported, under these names
+    ("anime_tools._hf", "ensure_hf_timeouts"),
+    ("anime_tools._hf", "hf_download"),
+    ("anime_tools._hf", "hf_file_cached"),
+    ("anime_tools._walk", "IMAGE_EXTENSIONS"),
+    ("anime_tools._walk", "glob_images_pathlib"),
+    ("anime_tools._walk", "filter_paths_by_glob"),
+    ("anime_tools._json", "write_json"),
+    ("anime_tools._env", "resolve_path"),
+    ("anime_tools.stages._models", "load_tagger"),
+    ("anime_tools.stages._models", "release_models"),
+    ("anime_tools.masking._masks", "mask_path_for"),
+    ("anime_tools.captions.layout_json", "VISUAL_META"),
+    ("anime_tools.grouping.features", "load_512"),
+    # the OCR reader: its crop, the read, teacher forcing
+    ("anime_tools.ocr.reader", "MAX_PIXELS"),
+    ("anime_tools.ocr.reader", "tight_pad_box"),
+    ("anime_tools.ocr.reader", "OcrReader.load"),
+    ("anime_tools.ocr.reader", "OcrReader.crop_rect"),
+    ("anime_tools.ocr.reader", "OcrReader.crop"),
+    ("anime_tools.ocr.reader", "OcrReader.read_scored"),
+    ("anime_tools.ocr.reader", "OcrReader.encode"),
+    ("anime_tools.ocr.reader", "OcrReader.score"),
+    # SAM3 grounding
+    ("anime_tools.masking", "Sam3Grounder"),
+    ("anime_tools.masking", "Detection"),
+    ("anime_tools.masking", "mask_box_fill"),
+)
+"""Every ``(module, attribute path)`` the trainer imports from this package.
+
+An underscore module listed here is supported for the trainer under the name
+listed: renaming or removing one is an incompatible change, like a contract name,
+and ``tests/test_trainer_imports.py`` resolves every entry so it fails here first
+rather than as an import error in a trainer job. The trainer's own contract test
+can walk the same tuple. A new import from the trainer is a new row."""
+
 # --- stage reports and their replay (``stages/replay.py``) --------------------
 REPLAY_REPORT_NAME = "apply_report.json"
 """What ``--from_report --apply`` writes, beside the dry run's ``report.json``
