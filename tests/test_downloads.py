@@ -225,9 +225,10 @@ def test_cli_list_reports_every_row_under_its_pack_header(home, capsys):
     # rows sit under their own header, in catalog order
     lines = out.splitlines()
     ocr = lines.index(next(h for h in headers if h.startswith("[ocr]")))
-    assert [ln.split()[1] for ln in lines[ocr + 1 : ocr + 6]] == [
+    assert [ln.split()[1] for ln in lines[ocr + 1 : ocr + 7]] == [
         "vl16_base",
         "ocr_reader",
+        "ocr_reader_v8_preview",
         "ocr_reader_v7",
         "ocr_reader_v6",
         "animetext_det",
@@ -271,6 +272,7 @@ def test_expand_accepts_rows_and_packs_and_raises_on_unknown():
     assert DL.expand(["ocr"]) == [
         "vl16_base",
         "ocr_reader",
+        "ocr_reader_v8_preview",
         "ocr_reader_v7",
         "ocr_reader_v6",
         "animetext_det",

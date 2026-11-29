@@ -258,18 +258,23 @@ def test_tight_pad_box_is_the_v7_margin_capped_by_the_sides():
 
 def test_the_opt_in_rows_install_beside_the_default(home):
     by = DL.by_id()
-    assert by["ocr_reader"].subfolder == "v8_preview"
-    for row_id, name in (("ocr_reader_v7", "v7"), ("ocr_reader_v6", "v6")):
+    assert by["ocr_reader"].subfolder == "v8"
+    assert by["ocr_reader"].files == DL.OCR_READER_FILES
+    for row_id, name, files in (
+        ("ocr_reader_v8_preview", "v8_preview", DL.OCR_READER_FILES),
+        ("ocr_reader_v7", "v7", DL.OCR_READER_LEGACY_FILES),
+        ("ocr_reader_v6", "v6", DL.OCR_READER_LEGACY_FILES),
+    ):
         row = by[row_id]
         assert row.dest == home / "models" / f"paddleocr_vl_1.6_manga_lora_{name}"
         assert row.dest != by["ocr_reader"].dest
         assert row.subfolder == name and row.revision
         assert row.revision != by["ocr_reader"].revision
-        assert row.files == DL.OCR_READER_LEGACY_FILES and row.pack == "ocr"
-    assert reader.READER_VERSIONS == ("v8_preview", "v7", "v6")
-    assert reader.DEFAULT_VERSION == "v8_preview"
+        assert row.files == files and row.pack == "ocr"
+    assert reader.READER_VERSIONS == ("v8", "v8_preview", "v7", "v6")
+    assert reader.DEFAULT_VERSION == "v8"
     with pytest.raises(ValueError, match="unknown reader version"):
-        reader.OcrReader.load(fetch=False, version="v8")
+        reader.OcrReader.load(fetch=False, version="v9")
 
 
 def test_added_tokens_load_into_the_spare_rows(tmp_path):

@@ -39,6 +39,8 @@ from anime_tools.downloads._locations import (
     OCR_READER_V6_SUBFOLDER,
     OCR_READER_V7_REVISION,
     OCR_READER_V7_SUBFOLDER,
+    OCR_READER_V8_PREVIEW_REVISION,
+    OCR_READER_V8_PREVIEW_SUBFOLDER,
     PE_SPATIAL_FILENAME,
     PE_SPATIAL_REPO,
     SAM3_DIR,
@@ -56,6 +58,7 @@ from anime_tools.downloads._locations import (
     default_ocr_reader_dir,
     default_ocr_reader_v6_dir,
     default_ocr_reader_v7_dir,
+    default_ocr_reader_v8_preview_dir,
     default_pe_spatial_path,
     default_vl16_base_dir,
 )
@@ -193,7 +196,7 @@ def catalog() -> tuple[Asset, ...]:
         Asset(
             id="ocr_reader",
             pack="ocr",
-            title="Manga OCR reader v8_preview (VL-1.6 tower LoRA + LM + two tokens)",
+            title="Manga OCR reader v8 (VL-1.6 tower LoRA + LM + two tokens)",
             repo=OCR_READER_REPO,
             subfolder=OCR_READER_SUBFOLDER,
             files=OCR_READER_FILES,
@@ -206,9 +209,27 @@ def catalog() -> tuple[Asset, ...]:
             "box the detector finds — balloon speech, hearts, small kana and the "
             "hand-lettered onomatopoeia a print recognizer garbles; a crop reader, "
             "not a detector. Needs the base above; both fetched on first use. "
-            "Trained on detector boxes over Manga109-s plus KO / ZH SFX and KO speech; "
+            "Trained on detector boxes over Manga109-s plus KO / ZH SFX and KO speech "
+            "(fan-translated pages and doujinshi); "
             "reads the main text of a box cut with a 4 px margin, JA, KO and ZH, "
             "with a block's line breaks as \\n.",
+        ),
+        Asset(
+            id="ocr_reader_v8_preview",
+            pack="ocr",
+            title="Manga OCR reader v8_preview (the reader of 0.17.x)",
+            repo=OCR_READER_REPO,
+            subfolder=OCR_READER_V8_PREVIEW_SUBFOLDER,
+            files=OCR_READER_FILES,
+            revision=OCR_READER_V8_PREVIEW_REVISION,
+            dest=default_ocr_reader_v8_preview_dir(),
+            used_by="OCR text with --vl_reader v8_preview (anime_tools.ocr.reader)",
+            stages=(),
+            notes="Opt-in: 0.65 GB, fetched on first use of --vl_reader v8_preview. The "
+            "same task, crops and added tokens as the default; keeps a doujin SFX line's "
+            "trailing heart more often. Against v8 on the same crops (current folds): "
+            "COO SFX 80.9 % (81.9 %), COO speech 96.2 % (96.2 %), doujin SFX 430 / 593 "
+            "(402), KO 31 / 48 (33), ZH 33 / 50 (32).",
         ),
         Asset(
             id="ocr_reader_v7",
@@ -222,9 +243,9 @@ def catalog() -> tuple[Asset, ...]:
             used_by="OCR text with --vl_reader v7 (anime_tools.ocr.reader)",
             stages=(),
             notes="Opt-in: 0.65 GB, fetched on first use of --vl_reader v7. The same "
-            "task and crops as the default, no added tokens. Against v8_preview on the "
-            "same crops (current folds): COO SFX 82.0 % (80.9 %), COO speech 95.7 % "
-            "(96.2 %), doujin SFX 351 / 593 (428), KO 32 / 48 (31), ZH 36 / 49 (32).",
+            "task and crops as the default, no added tokens. Against v8 on the "
+            "same crops (current folds): COO SFX 82.0 % (81.9 %), COO speech 95.7 % "
+            "(96.2 %), doujin SFX 350 / 593 (402), KO 32 / 48 (33), ZH 36 / 50 (32).",
         ),
         Asset(
             id="ocr_reader_v6",
@@ -238,9 +259,9 @@ def catalog() -> tuple[Asset, ...]:
             used_by="OCR text with --vl_reader v6 (anime_tools.ocr.reader)",
             stages=(),
             notes="Opt-in: 0.65 GB, fetched on first use of --vl_reader v6. One prompt "
-            "on 12 %-margin crops. Against v8_preview on the same crops (current folds): "
-            "COO SFX 85.3 % (80.9 %), COO speech 95.3 % (96.2 %), doujin SFX 294 / 593 "
-            "(428), KO 26 / 48 (31), ZH 32 / 49 (32).",
+            "on 12 %-margin crops. Against v8 on the same crops (current folds): "
+            "COO SFX 85.3 % (81.9 %), COO speech 95.3 % (96.2 %), doujin SFX 295 / 593 "
+            "(402), KO 26 / 48 (33), ZH 32 / 50 (32).",
         ),
         Asset(
             id="animetext_det",

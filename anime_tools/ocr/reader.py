@@ -7,12 +7,13 @@ as ``はんぱん`` / ``でくv`` / nothing from the CTC stack this package reti
 in, a string out, no detection. It is the
 PaddleOCR-VL-1.6 base with a LoRA on the vision tower + projector, **fully
 fine-tuned ERNIE decoder layers** and two tokens of its own (``♡``, ``💢``)
-(v8_preview), trained on AnimeText detector boxes over the Manga109-s train
+(v8), trained on AnimeText detector boxes over the Manga109-s train
 pages with the box's main text as target (official COO book split), KO / ZH SFX
-crops pseudo-labelled by the stock model and proofread KO speech lines (on 4
-px-margin crops, scored with the trainer's current folds: COO test SFX exact
-80.9 %, speech 96.2 %, doujin SFX 428 / 593, KO 31 / 48 and ZH 32 / 49 —
-``sorryhyun/paddleocr-vl-1.6-manga-lora`` ``v8_preview/``, Manga109-s attribution
+crops pseudo-labelled by the stock model and proofread KO speech lines from
+fan-translated pages and doujinshi (on 4 px-margin crops, scored with the
+trainer's current folds: COO test SFX exact 81.9 %, speech 96.2 %, doujin SFX
+402 / 593, KO 33 / 48 and ZH 32 / 50 —
+``sorryhyun/paddleocr-vl-1.6-manga-lora`` ``v8/``, Manga109-s attribution
 on the card). Its crops are detector boxes grown by min(0.12 · long, 0.3 · short, 4 px)
 (:func:`tight_pad_box`); the model's second prompt, ``OCR2:`` for a box's smaller
 text, is not read here. It reads ``♡`` / ``ー`` / small kana natively, vertical or horizontal, so
@@ -36,14 +37,19 @@ layers 510 MB + ``vocab.safetensors``, the embedding and ``lm_head`` rows of the
 added tokens). :meth:`OcrReader.load` fetches what is missing and adds the tokens
 when the adapter dir holds that file.
 
+**v8_preview (opt-in, ``version="v8_preview"``)**: the reader of 0.17.x, the same
+task, crops and added tokens; it keeps a doujin SFX line's trailing heart more often.
+On the same crops: COO SFX 80.9 %, speech 96.2 %, doujin SFX 430 / 593, KO 31 and
+ZH 33 (catalog row ``ocr_reader_v8_preview``).
+
 **v7 (opt-in, ``version="v7"``)**: the reader of 0.14.0 to 0.16.x, the same task
 and crops without the added tokens. On the same crops: COO SFX 82.0 %, speech
-95.7 %, doujin SFX 351 / 593, KO 32 and ZH 36 (catalog row ``ocr_reader_v7``).
+95.7 %, doujin SFX 350 / 593, KO 32 and ZH 36 (catalog row ``ocr_reader_v7``).
 
 **v6 (opt-in, ``version="v6"``)**: the reader before 0.14.0, trained on the COO
 onomatopoeia polygons and the ``<text>`` speech boxes and read on :data:`CROP_PAD`
 crops. On the same 4 px crops it reads COO SFX at 85.3 %, speech 95.3 %, doujin
-SFX 294 / 593, KO 26 and ZH 32 (catalog row ``ocr_reader_v6``).
+SFX 295 / 593, KO 26 and ZH 32 (catalog row ``ocr_reader_v6``).
 """
 
 from __future__ import annotations
@@ -67,15 +73,17 @@ from anime_tools.downloads import (
 PROMPT = "OCR:"
 """The crop task of the base model's chat template; the fine-tune kept it."""
 
-DEFAULT_VERSION = "v8_preview"
+DEFAULT_VERSION = "v8"
+V8_PREVIEW = "v8_preview"
 V7 = "v7"
 V6 = "v6"
-READER_VERSIONS = (DEFAULT_VERSION, V7, V6)
-"""The readers :meth:`OcrReader.load` knows: v8_preview and the opt-in v7
+READER_VERSIONS = (DEFAULT_VERSION, V8_PREVIEW, V7, V6)
+"""The readers :meth:`OcrReader.load` knows: v8 and the opt-in v8_preview and v7
 (:func:`tight_pad_box` crops), and the opt-in v6 (:data:`CROP_PAD` crops)."""
 
 _CATALOG_ROW = {
     DEFAULT_VERSION: "ocr_reader",
+    V8_PREVIEW: "ocr_reader_v8_preview",
     V7: "ocr_reader_v7",
     V6: "ocr_reader_v6",
 }
@@ -486,7 +494,7 @@ class OcrReader:
 
     @property
     def tight(self) -> bool:
-        """Whether boxes are cut with :func:`tight_pad_box` (v8_preview, v7) rather
+        """Whether boxes are cut with :func:`tight_pad_box` (v8, v8_preview, v7) rather
         than :data:`CROP_PAD` (v6)."""
         return self.version != V6
 
@@ -583,7 +591,7 @@ class OcrReader:
         them all.
 
         One ``(text, confidence)`` or ``None`` per box (an empty box reads as
-        ``None``). v8_preview and v7 cut their own tight margin (``pad`` is unused)."""
+        ``None``). v8, v8_preview and v7 cut their own tight margin (``pad`` is unused)."""
         return self.read_pages_scored([(bgr, boxes)], pad)[0]
 
     def read_pages_scored(
@@ -626,6 +634,8 @@ __all__ = [
     "READER_VERSIONS",
     "SHAPE_FOLD",
     "V6",
+    "V7",
+    "V8_PREVIEW",
     "OcrReader",
     "OcrReaderWeightsMissing",
     "crop_box",

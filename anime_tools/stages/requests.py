@@ -942,8 +942,10 @@ class OcrRequest(StageRequest):
     vl_reader: str = arg(
         OCR_READER_DEFAULT,
         choices=OCR_READER_VERSIONS,
-        help="Which manga VL reader: v8_preview (detector boxes on 4 px-margin crops), "
-        "the opt-in v7 (the same crops; the reader of 0.14.0 to 0.16.x) or the opt-in "
+        help="Which manga VL reader: v8 (detector boxes on 4 px-margin crops), the "
+        "opt-in v8_preview (the same crops; the reader of 0.17.x, keeps more trailing "
+        "hearts on doujin SFX), the opt-in v7 (the same crops; the reader of 0.14.0 to "
+        "0.16.x) or the opt-in "
         "v6 (a 0.12 margin; the reader before 0.14.0). An opt-in reader is 0.65 GB "
         "more, fetched on first use",
         group=VL_READER,
