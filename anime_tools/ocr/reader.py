@@ -444,6 +444,8 @@ class OcrReader:
     min_edge: int = 28
     version: str = DEFAULT_VERSION
     attn: str = DEFAULT_ATTN
+    stream: str = "bf16"
+    merge: bool = True
 
     @classmethod
     def load(
@@ -456,9 +458,18 @@ class OcrReader:
         fetch: bool = True,
         version: str = DEFAULT_VERSION,
         attn: str = DEFAULT_ATTN,
+        stream: str = "bf16",
+        merge: bool = True,
     ) -> OcrReader:
         """Base + tower adapter merged + fine-tuned LM layers, in bf16 on ``device``
         (auto when ``None``).
+
+        ``stream`` (:data:`~anime_tools.ocr._stream.STREAMS`): ``"bf16"`` runs the
+        model all-bf16; ``"fp32_lean"`` puts it on the fp32 residual stream v8 was
+        trained on, ``"fp32"`` on the full stream (:mod:`anime_tools.ocr._stream`;
+        about a tenth slower a crop, 0.1 GiB more). ``merge=False`` keeps the tower
+        adapter unmerged in fp32 instead of rounding ``W + ΔW`` into bf16; then
+        :attr:`model` is a ``PeftModel``. Both are kept as attributes.
 
         ``base_dir`` / ``adapter_dir`` default to the catalog rows and are
         fetched when missing (``fetch=False`` raises :class:`OcrReaderWeightsMissing`
@@ -473,10 +484,14 @@ class OcrReader:
         """
         from anime_tools._device import resolve_device
 
+        from anime_tools.ocr._stream import STREAMS
+
         if version not in READER_VERSIONS:
             raise ValueError(
                 f"unknown reader version {version!r}; known: {READER_VERSIONS}"
             )
+        if stream not in STREAMS:
+            raise ValueError(f"unknown stream {stream!r}; known: {STREAMS}")
         row = _CATALOG_ROW[version]
         device = resolve_device(device)
         base = Path(base_dir) if base_dir else _ensure("vl16_base", fetch)
@@ -499,7 +514,8 @@ class OcrReader:
                 tie_word_embeddings=False,
             )
             processor = AutoProcessor.from_pretrained(str(base))
-        model = PeftModel.from_pretrained(model, str(adapter)).merge_and_unload()
+        if merge:
+            model = PeftModel.from_pretrained(model, str(adapter)).merge_and_unload()
         # The decoder layers are a plain state dict under the base model's key
         # names; the adapter only ever touched the tower and projector.
         lm = load_file(str(adapter / OCR_READER_LM_FILE))
@@ -509,6 +525,14 @@ class OcrReader:
                 f"{OCR_READER_LM_FILE} carries keys the base has no home for: {unexpected[:5]}"
             )
         _load_added_tokens(adapter, model, processor.tokenizer)
+        if stream != "bf16":
+            from anime_tools.ocr._stream import install
+
+            # on the base before peft wraps it, as the trainer installs it
+            install(model, lean=stream == "fp32_lean")
+        if not merge:
+            # peft's default autocast keeps the adapter's weights in fp32
+            model = PeftModel.from_pretrained(model, str(adapter))
         model = model.to(device).eval()
         return cls(
             model=model,
@@ -518,6 +542,8 @@ class OcrReader:
             min_edge=int(processor.image_processor.size["shortest_edge"]),
             version=version,
             attn=attn,
+            stream=stream,
+            merge=merge,
         )
 
     @property

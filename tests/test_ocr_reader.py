@@ -455,3 +455,31 @@ def test_score_is_each_label_tokens_probability():
     # the last kept step predicts every row's EOS, whatever its length
     assert out[0][3] == pytest.approx(1.0) and out[1][1] == pytest.approx(1.0)
     assert kept == [5]  # the longest label run (xyz + EOS) + 1
+
+
+# ---- the fp32 stream ------------------------------------------------------
+
+
+def test_the_stream_attention_casts_only_installed_modules():
+    torch = pytest.importorskip("torch")
+    from anime_tools.ocr import _stream
+
+    seen = []
+
+    def core(module, q, k, v, mask, *args, **kw):
+        seen.append(q.dtype)
+        return q, None
+
+    attn = _stream._bf16_attention(core)
+    q = torch.zeros(1, 2, 3, 4)
+    other, ours = torch.nn.Identity(), torch.nn.Identity()
+    setattr(ours, _stream.MARK, True)
+    assert attn(other, q, q, q, None)[0].dtype == torch.float32
+    out, _ = attn(ours, q, q, q, None)
+    assert seen == [torch.float32, torch.bfloat16]
+    assert out.dtype == torch.float32
+
+
+def test_load_refuses_an_unknown_stream(home):
+    with pytest.raises(ValueError, match="stream"):
+        reader.OcrReader.load(stream="fp16", fetch=False)
