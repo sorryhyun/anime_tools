@@ -270,7 +270,7 @@ class AnimaTagger:
         from types import SimpleNamespace
 
         self._backend = build_backend(cfg_d, device=self.device, dtype=self.dtype)
-        # readback / bench read ``cfg.n_tags``; the pool kinds are vestigial.
+        # bench reads ``cfg.n_tags``; the pool kinds are vestigial.
         self.cfg = SimpleNamespace(
             n_tags=self.n_tags, pool_kind=None, pool_kind_aux=None
         )

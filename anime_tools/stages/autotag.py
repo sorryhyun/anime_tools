@@ -64,6 +64,7 @@ from anime_tools.masking._mask_paths import find_mask
 
 from ._caption_io import write_caption
 from ._options import DEFAULT_BATCH_SIZE
+from ._preflight import resized_tree
 from ._progress import make_progress
 from ._report import (
     TE_NOTE,
@@ -444,7 +445,7 @@ def run_autotag(req: AutotagRequest):
     cheaper than the machinery to skip it. The report it leaves is still what
     the GUI's Undo reads (``contract.REPLAY_SHAPES["autotag"]``).
     """
-    resized_dir = resolve_path(req.dst)
+    resized_dir = resized_tree(req.dst)
     source_dir = resolve_path(req.src)
     master_dir = resolve_path(req.master)
     report_dir = resolve_path(req.report_dir)

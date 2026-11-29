@@ -544,6 +544,28 @@ def test_item_pattern_selects_exactly_the_one_image():
         D.item_pattern("../escape.png")
 
 
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "/abs/a.png",
+        "\\\\srv\\share\\a.png",
+        "C:/a.png",
+        "C:a.png",
+        "../a.png",
+        "a/../../b.png",
+        "",
+    ],
+)
+def test_the_rel_gate_refuses_every_anchor_on_every_host(rel):
+    """``C:a.png`` and a bare leading slash are not ``is_absolute()`` on Windows,
+    and ``root / rel`` would land on the drive root there: the gate tests anchors
+    by Windows rules everywhere, as the exclusion ledger does."""
+    from anime_tools.gui import dataset as D
+
+    with pytest.raises(D.DatasetError, match="bad relative path"):
+        D.item_pattern(rel)
+
+
 # ---- group view: the grouping manifest as the sidebar's second ordering ----
 
 

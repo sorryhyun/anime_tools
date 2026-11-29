@@ -76,6 +76,7 @@ from anime_tools.stages.instance_detection import (
 
 from ._analysis import ANALYSIS_SUBDIR, clear_analysis, write_analysis
 from ._caption_io import write_caption
+from ._preflight import resized_tree
 from ._progress import make_progress
 from ._report import (
     TE_NOTE,
@@ -819,6 +820,9 @@ def run_position(req: PositionRequest):
             after_write_note=TE_NOTE,
         )
         return rows, stats
+
+    # Before the model load: a missing tree is a preflight failure, not an empty sweep.
+    dst = resized_tree(req.dst)
 
     from anime_tools.masking._prompts import prompt_embed_sha256, resolve_prompt_embed
     from anime_tools.stages._models import load_tagger

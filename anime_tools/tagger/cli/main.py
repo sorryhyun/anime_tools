@@ -18,8 +18,10 @@ from anime_tools import workspace as WS
 from anime_tools._device import add_device_arg
 from anime_tools._env import (
     load_dotenv,
+    models_dir,
     setup_logging,
 )
+from anime_tools.captions.correction import TAG_CSV_NAME
 from anime_tools.downloads import DEFAULT_TAGGER_DIR
 
 # Before argparse builds defaults; CLI flags still win over env values.
@@ -51,9 +53,7 @@ def _default_tag_cache():
     corpus = _corpus_default("retrieved/.tag_cache.json")
     if corpus:
         return corpus
-    csv_kb = (
-        Path(__file__).resolve().parents[2] / "models" / "danbooru_tags_classified.csv"
-    )
+    csv_kb = models_dir() / TAG_CSV_NAME
     return str(csv_kb) if csv_kb.exists() else None
 
 

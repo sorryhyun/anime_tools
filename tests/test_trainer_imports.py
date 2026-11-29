@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import types
 
 import pytest
 
@@ -19,7 +20,17 @@ def test_trainer_import_resolves(module: str, path: str):
         if (exc.name or "").startswith("anime_tools"):
             raise
         pytest.skip(f"{module} needs the {exc.name!r} extra")
+    name = module
     for part in path.split("."):
+        name = f"{name}.{part}"
+        if not hasattr(obj, part) and isinstance(obj, types.ModuleType):
+            # ``from pkg import submodule`` binds a submodule the package never
+            # imported itself.
+            try:
+                importlib.import_module(name)
+            except ModuleNotFoundError as exc:
+                if exc.name != name:
+                    raise
         assert hasattr(obj, part), f"{module}.{path}: no {part!r}"
         obj = getattr(obj, part)
 

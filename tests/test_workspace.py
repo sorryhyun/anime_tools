@@ -188,3 +188,37 @@ def test_migrate_names_the_saved_roots_that_still_pin_the_old_paths():
     assert M.pinned_roots({}) == []
     assert M.pinned_roots({"dst": "", "masks": None}) == []
     assert M.pinned_roots({"dst": "elsewhere/resized"}) == []
+
+
+@pytest.mark.parametrize(
+    ("runner", "request_cls"),
+    [
+        ("anime_tools.stages.autotag:run_autotag", "AutotagRequest"),
+        ("anime_tools.stages.position_captions:run_position", "PositionRequest"),
+        ("anime_tools.stages.multiview_audit:run_audit", "AuditRequest"),
+    ],
+)
+def test_a_model_stage_fails_its_preflight_before_loading_a_model(
+    tmp_path, monkeypatch, runner, request_cls
+):
+    """No resized tree is the resize preflight's error, raised before the tagger
+    or SAM3 is loaded — not an empty sweep after both are resident."""
+    import importlib
+
+    from anime_tools.stages import _models, autotag, detector
+    from anime_tools.stages import requests as R
+
+    def _no_model(*_a, **_k):
+        raise AssertionError("a model was loaded before the preflight")
+
+    monkeypatch.setattr(detector, "build_detect_fn", _no_model)
+    monkeypatch.setattr(_models, "load_tagger", _no_model)
+    monkeypatch.setattr(autotag, "build_tag_batch", _no_model)
+
+    module, name = runner.split(":")
+    run = getattr(importlib.import_module(module), name)
+    req = getattr(R, request_cls)(
+        dst=str(tmp_path / "missing"), report_dir=str(tmp_path / "reports")
+    )
+    with pytest.raises(FileNotFoundError, match="resized dir not found"):
+        run(req)

@@ -19,7 +19,7 @@ from typing import Any
 from anime_tools import workspace as WS
 from anime_tools._env import curation_home, resolve_path, workspace_dir
 from anime_tools._walk import sibling_image
-from anime_tools.exclude import Entry, ExclusionError, Trees, read_entries
+from anime_tools.exclude import Entry, ExclusionError, Trees, read_entries, rel_key
 from anime_tools.gui.settings import load_settings
 
 SETTINGS_KEY = "dataset"
@@ -198,12 +198,15 @@ def _rel_key(rel: str) -> Path:
 
     Rejects absolute paths and any ``..`` segment before it is ever joined to a
     root — ``reachable`` only catches escapes after the join, and a root can sit
-    deep enough that ``..`` stays inside the home.
+    deep enough that ``..`` stays inside the home. The test is
+    :func:`anime_tools.exclude.rel_key`'s, whose anchor check is Windows' on every
+    host: ``Path("/abs").is_absolute()`` is False on Windows, so a rooted or
+    drive-relative (``C:x``) rel would otherwise land on the drive root.
     """
-    p = Path(str(rel).replace("\\", "/"))
-    if p.is_absolute() or any(part == ".." for part in p.parts) or not p.parts:
-        raise DatasetError(f"bad relative path: {rel!r}")
-    return p
+    try:
+        return Path(rel_key(rel))
+    except ExclusionError as e:
+        raise DatasetError(str(e)) from None
 
 
 def item_pattern(rel: str) -> str:

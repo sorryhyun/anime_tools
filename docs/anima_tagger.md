@@ -118,7 +118,6 @@ manifest, so the band is a property of the checkpoint, not a loader constant.
 | `dbv4_backend.py` | dbv4 backbone: card loader, `preprocess_dbv4`, `Dbv4Backend` (MLP-head hidden feature for the sidecar). |
 | `feature_cache.py` | The backbone hidden-state cache under `<workspace>/anima_tagger/` (`backbone_cache_root()`, resolved per call so it follows the curation home): `backbone_cache_path(kind, arch)` / `backbone_cache_stems` / `load_backbone_cache` (the stem list rides in the safetensors metadata — a cache built for another manifest is misaligned row-for-row, so every reader checks it) + `multi_hot_from_manifest`. |
 | `data.py` | `TaggerCheckpoint.from_dir(path, require=…, backend=…)` — the one read of a checkpoint dir (`config.json` / `vocab.json` / `dataset.json`, the shared "run `--mode build_vocab` first" exit, `idx_to_name`) — and `TaggerManifest`. |
-| `readback.py` | Read-It-Back tag-adherence instrument. |
 
 `anime_tools/captions/` — the shared schema the tagger resolves against:
 `tag_rules.py` (`tag_rules.yaml`
