@@ -266,6 +266,37 @@ def test_the_engine_wrapper_rereads_each_page_the_engine_yields(
     assert [ln.text for ln in eng.read(dst / "a.png")] == ["ぱんぱん"]
 
 
+def test_without_a_resized_dir_a_mask_is_found_by_the_image_name(tmp_path: Path):
+    """``resized_dir`` only resolves a mask: without it the engine reads any
+    image, and a mask is looked up by file name at the root of ``masks``."""
+    import numpy as np
+    from PIL import Image
+
+    page = tmp_path / "elsewhere" / "a.png"
+    page.parent.mkdir()
+    Image.new("RGB", (120, 80), "white").save(page)
+    masks = tmp_path / "masks"
+    masks.mkdir()
+    mask = np.full((80, 120), 255, dtype=np.uint8)
+    mask[20:60, 60:100] = 0  # one text component, no box over it
+    Image.fromarray(mask).save(masks / "a_mask.png")
+
+    class Engine:
+        def read_iter(self, paths, *, with_pixels=False):
+            for _ in paths:
+                yield ([], None) if with_pixels else []
+
+    def read_boxes(bgr, boxes):
+        return [("ぱんぱん", 0.9) for _ in boxes]
+
+    bare = reread.RereadEngine(engine=Engine(), read_boxes=read_boxes)
+    assert bare.read(page) == []
+    masked = reread.RereadEngine(
+        engine=Engine(), read_boxes=read_boxes, masks=masks, comp_min_side=8
+    )
+    assert [ln.text for ln in masked.read(page)] == ["ぱんぱん"]
+
+
 def test_pooled_reads_fill_across_pages_and_answer_what_per_page_reads_do(
     tmp_path: Path,
 ):

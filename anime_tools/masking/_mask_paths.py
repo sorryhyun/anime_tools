@@ -7,9 +7,17 @@ plan and the OCR stage's component pass. :mod:`._masks` re-exports every name.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 
-__all__ = ["MASK_SUFFIX", "find_mask", "mask_candidates", "mask_name", "mask_path_for"]
+__all__ = [
+    "MASK_SUFFIX",
+    "find_mask",
+    "iter_masks",
+    "mask_candidates",
+    "mask_name",
+    "mask_path_for",
+]
 
 MASK_SUFFIX = "_mask.png"
 """The contract between the generators, ``merge_masks`` and the GUI's mask lookup:
@@ -50,3 +58,15 @@ def mask_candidates(root: Path, rel: Path) -> tuple[Path, Path]:
 def find_mask(root: Path, rel: Path) -> Path | None:
     """The first of :func:`mask_candidates` that is a file, or ``None``."""
     return next((p for p in mask_candidates(root, rel) if p.is_file()), None)
+
+
+def iter_masks(mask_dir: Path) -> Iterator[tuple[str, Path]]:
+    """``(rel_dir, path)`` for every mask under ``mask_dir``, recursively.
+
+    ``rel_dir`` is the mirrored source subdir as a string, ``""`` at the root — the key
+    half of ``merge_masks``' ``(rel_dir, name)`` collision rule, so two inputs merge only
+    when the mask sits at the same relative path in both.
+    """
+    for p in sorted(mask_dir.rglob(f"*{MASK_SUFFIX}")):
+        rel = p.parent.relative_to(mask_dir)
+        yield ("" if str(rel) in ("", ".") else str(rel)), p

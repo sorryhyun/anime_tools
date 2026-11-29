@@ -81,6 +81,31 @@ def test_contract_is_torch_free():
     assert r.returncode == 0, r.stderr
 
 
+def test_the_public_paths_module_and_the_ocr_package_are_torch_free():
+    """``anime_tools.paths`` re-exports the path and device leaves for an
+    outside caller and pulls nothing heavy; ``anime_tools.ocr`` names the
+    reader lazily, so importing the package does not load it."""
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, anime_tools.paths; "
+        "heavy = [m for m in ('torch', 'numpy', 'PIL') if m in sys.modules]; "
+        "assert not heavy, heavy; "
+        "import anime_tools.ocr; "
+        "assert 'torch' not in sys.modules; "
+        "assert 'anime_tools.ocr.reader' not in sys.modules"
+    )
+    r = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert r.returncode == 0, r.stderr
+
+
 def test_gui_server_is_torch_free():
     """The GUI process only spawns stages; model loading stays in the child."""
     import subprocess

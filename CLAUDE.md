@@ -168,6 +168,11 @@ Each of these is implemented in one package but bites from any of them.
   `ProgressBar` — plus the daemon stream: with `ANIMA_DAEMON_JOB_DIR` set, `step()` appends to
   the daemon's `progress.jsonl` and `phase(name)` brackets a model load with a 30 s heartbeat;
   without the variable that half is a no-op and the line still prints).
+- `paths.py` (torch-, numpy- and PIL-free): the public names for the leaves above, for a caller
+  outside the package — `curation_home`, `resolve_path`, `workspace_dir`, `models_dir`,
+  `resolve_device`, `walk_images`, and the mask layout (`mask_path_for`, `find_mask`,
+  `iter_masks`, all from `masking/_mask_paths.py`). Re-exports only; the underscore modules stay
+  the implementation and stay in `TRAINER_IMPORTS`. README and `examples/` import from here.
 - `update.py` (torch-free, stdlib-only): the self-update — what is installed
   (`__version__`), what GitHub's latest release is, which of the three install shapes this
   process runs out of (`uv tool` / checkout / other) and the one `uv tool install --force` that

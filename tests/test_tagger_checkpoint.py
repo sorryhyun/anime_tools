@@ -100,3 +100,32 @@ def test_manifest_without_one_still_points_at_build_vocab(tmp_path):
     ckpt = TaggerCheckpoint.from_dir(_ckpt(tmp_path))
     with pytest.raises(SystemExit, match="run --mode build_vocab first"):
         ckpt.manifest()
+
+
+def test_load_resolves_the_dir_fetches_and_hands_the_rest_to_the_constructor(
+    tmp_path, monkeypatch
+):
+    """``AnimaTagger.load``: the default dir under the curation home, fetched
+    unless ``fetch=False``, and the constructor called with what is left."""
+    pytest.importorskip("torch")
+    from anime_tools.tagger import tagger as at
+
+    monkeypatch.setenv("ANIME_TOOLS_HOME", str(tmp_path))
+    fetched, built = [], []
+    monkeypatch.setattr(
+        at, "ensure_tagger_checkpoint", lambda p: fetched.append(p) or p / "x"
+    )
+
+    def fake_init(self, ckpt_dir, device=None, **kw):
+        built.append((ckpt_dir, device, kw))
+
+    monkeypatch.setattr(at.AnimaTagger, "__init__", fake_init)
+
+    assert isinstance(at.AnimaTagger.load(device="cpu"), at.AnimaTagger)
+    default = tmp_path / at.DEFAULT_TAGGER_DIR
+    assert fetched == [default]
+    assert built == [(default / "x", "cpu", {})]
+
+    at.AnimaTagger.load("ckpt", fetch=False, character_floor=0.7)
+    assert fetched == [default]
+    assert built[-1] == (tmp_path / "ckpt", None, {"character_floor": 0.7})

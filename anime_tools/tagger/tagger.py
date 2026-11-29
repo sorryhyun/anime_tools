@@ -59,6 +59,7 @@ from anime_tools.tagger.schema import (
     RATINGS,
     SLOT_ORDER,
     TAG_TYPE_NAMES,
+    Prediction,
     TagEntry,
     dedupe_count_tags,
     fix_artist_category,
@@ -71,6 +72,7 @@ __all__ = [
     "SLOT_ORDER",
     "TAG_TYPE_NAMES",
     "AnimaTagger",
+    "Prediction",
     "dedupe_count_tags",
     "ensure_tagger_backbone",
     "ensure_tagger_checkpoint",
@@ -148,6 +150,32 @@ class AnimaTagger:
         }
 
         self._load_groups()
+
+    @classmethod
+    def load(
+        cls,
+        ckpt_dir: str | Path | None = None,
+        *,
+        device: torch.device | str | None = None,
+        fetch: bool = True,
+        **kw,
+    ) -> AnimaTagger:
+        """The tagger from a checkpoint dir, the way the other loaders work
+        (``OcrReader.load``, ``Sam3Grounder.load``).
+
+        ``ckpt_dir`` defaults to :data:`DEFAULT_TAGGER_DIR` and a bare-relative
+        one resolves against the curation home. With ``fetch`` any missing
+        checkpoint file (and the backbone) is fetched first
+        (:func:`ensure_tagger_checkpoint`); ``fetch=False`` uses the dir as it is.
+        ``device`` ``None`` is auto. ``kw`` goes to the constructor (``dtype``,
+        ``character_floor``), which stays the call for a dir already in hand.
+        """
+        from anime_tools._env import resolve_path
+
+        path = resolve_path(str(ckpt_dir or DEFAULT_TAGGER_DIR))
+        if fetch:
+            path = ensure_tagger_checkpoint(path)
+        return cls(path, device=device, **kw)
 
     def _load_vocab_tables(self) -> None:
         """``vocab.json`` → the entry list and the lookups built from it once:
@@ -334,20 +362,19 @@ class AnimaTagger:
         return self._heads_forward(pil_img)[0].float().cpu()
 
     @torch.no_grad()
-    def predict(self, pil_img: Image.Image) -> dict[str, object]:
+    def predict(self, pil_img: Image.Image) -> Prediction:
         """Run one image through the head; return raw + thresholded outputs.
 
-        Returns a dict with ``rating`` / ``rating_scores``; ``people_count`` /
-        ``people_count_scores`` (absent on legacy checkpoints without the
-        people head); ``scores`` (all in-vocab tag probs); ``kept`` (emitted
-        positives — softmax-group winners are picked by argmax, not sigmoid
-        threshold, when typed groups are loaded); and ``groups``
-        (``{group_name: predicted_tag_or_None}``, only when groups loaded).
+        A plain dict whose keys are :class:`~anime_tools.tagger.schema.Prediction`
+        — documented there, once: ``rating`` / ``rating_scores``, ``scores``
+        (every in-vocab probability), ``kept`` (the emitted tags), ``thresholds``,
+        and, when the checkpoint has them, ``people_count`` (+ ``_scores`` /
+        ``_source``) and ``groups``.
         """
         return self._predict_row(*self._heads_forward(pil_img))
 
     @torch.no_grad()
-    def predict_batch(self, images: Sequence[Image.Image]) -> list[dict[str, object]]:
+    def predict_batch(self, images: Sequence[Image.Image]) -> list[Prediction]:
         """:meth:`predict` over a list of images — one forward for the batch.
 
         The post-processing is per image and untouched, so a batch of one
@@ -370,7 +397,7 @@ class AnimaTagger:
         tag_logits_row: torch.Tensor,
         rating_probs: torch.Tensor,
         people_probs: torch.Tensor | None,
-    ) -> dict[str, object]:
+    ) -> Prediction:
         """One image's head outputs → the :meth:`predict` dict.
 
         Everything here is Python over the kept handful of tags, so the tensors
@@ -392,7 +419,7 @@ class AnimaTagger:
         }
         rating_list: list[float] = rating_probs.tolist()
         rating_idx = max(range(len(rating_list)), key=rating_list.__getitem__)
-        out: dict[str, object] = {
+        out: Prediction = {
             "rating": self.ratings[rating_idx],
             "rating_scores": dict(zip(self.ratings, rating_list, strict=True)),
             "scores": scores,

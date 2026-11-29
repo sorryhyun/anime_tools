@@ -81,6 +81,10 @@ WINDOW_CROPS = 256
 ``read_pages`` call: several reader batches' worth, so the batches fill and
 the area sort has a spread to sort."""
 
+WINDOW_BATCHES = 8
+""":func:`reread_engine`'s window, in reader batches: ``window_crops`` is this
+many times the reader's ``batch_size``."""
+
 NO_SCORE = 0.0
 """The ``score`` (or ``det``) of a line nothing stood behind — a read with no
 confidence, a box no detector scored — and ``0.000`` in the sidecar says so."""
@@ -354,7 +358,9 @@ class RereadEngine:
     through :func:`reread_lines`'s two halves. The pixels come from the engine's
     own pass (``read_iter(..., with_pixels=True)``) rather than a second decode.
     ``masks`` is the mask tree, resolved per image against ``resized_dir`` by
-    :func:`mask_for`; ``None`` reads no components.
+    :func:`mask_for`; ``None`` reads no components. ``resized_dir`` is read only
+    to find a mask, so it is optional: without it (or for an image outside it)
+    the mask is looked up by the image's file name at the root of ``masks``.
 
     With ``read_pages`` the reads are pooled across pages: pages are planned
     until :attr:`window_crops` crops wait, read in one ``read_pages`` call, then
@@ -364,7 +370,7 @@ class RereadEngine:
 
     engine: object
     read_boxes: ReadBoxes
-    resized_dir: Path
+    resized_dir: Path | None = None
     masks: Path | None = None
     comp_min_side: int = 32
     comp_max: int = 16
@@ -381,10 +387,12 @@ class RereadEngine:
         when it has crops for the reader."""
         mask = None
         if self.masks is not None:
-            try:
-                rel = path.relative_to(self.resized_dir)
-            except ValueError:
-                rel = Path(path.name)
+            rel = Path(path.name)
+            if self.resized_dir is not None:
+                try:
+                    rel = path.relative_to(self.resized_dir)
+                except ValueError:
+                    pass
             mp = mask_for(self.masks, rel)
             if mp is not None:
                 mask = imread(mp, gray=True)
@@ -465,14 +473,43 @@ class RereadEngine:
                 yield self._settle(boxes, dets, comps, next(reads))
 
 
+def reread_engine(
+    engine: object,
+    reader: object,
+    *,
+    resized_dir: Path | None = None,
+    masks: Path | None = None,
+    **floors,
+) -> RereadEngine:
+    """The one way an :class:`~anime_tools.ocr.reader.OcrReader` goes behind an
+    engine: its scored reads, pooled across pages in windows of
+    :data:`WINDOW_BATCHES` of its batches. ``floors`` are the remaining
+    :class:`RereadEngine` fields (``min_chars``, ``skip_en``, ``min_det``,
+    ``min_score``, ``strip_symbols``, ``comp_min_side``, ``comp_max``).
+
+    :func:`~anime_tools.ocr.engine.load_ocr` (``reader=``) and the OCR stage
+    both build through here.
+    """
+    return RereadEngine(
+        engine=engine,
+        read_boxes=reader.read_boxes_scored,
+        read_pages=reader.read_pages_scored,
+        window_crops=WINDOW_BATCHES * reader.batch_size,
+        resized_dir=resized_dir,
+        masks=masks,
+        **floors,
+    )
+
+
 __all__ = [
     "KANA_MARKS",
     "LINE_MIN_DET",
     "LINE_MIN_SCORE",
     "NESTED_CONTAINMENT",
     "NO_SCORE",
-    "KindedReads",
+    "WINDOW_BATCHES",
     "WINDOW_CROPS",
+    "KindedReads",
     "Read",
     "ReadPages",
     "RereadEngine",
@@ -483,6 +520,7 @@ __all__ = [
     "mask_for",
     "overlap",
     "plan_page",
+    "reread_engine",
     "reread_lines",
     "settle_page",
     "split_read",

@@ -130,9 +130,15 @@ rows, stats = run_autotag(req)
 req.to_argv()  # ['--mode', 'merge', '--min_confidence', '0.35'] — the CLI is a shell over this
 ```
 
-`apply=True` writes. The library calls under the stages are usable on their own —
+`apply=True` writes. The library calls under the stages are usable on their own, on any image
+on disk —
 `captions.parse_caption` / `compose_caption` (never `split(",")` a caption),
-`tagger.AnimaTagger.predict`, `ocr.load_ocr().read()`, `masking._masks.mask_path_for`.
+`AnimaTagger.load().predict(img)`, `ocr.load_ocr(reader=True).read(path)` (its text),
+`masking.Sam3Grounder.load().ground(img, ["girl", "speech bubble"])`. Every loader fetches its
+weights on first use and picks the device (`cuda` → `mps` → `cpu`) unless told one.
+`anime_tools.paths` is the torch-free home of the path and device answers the stages give:
+`curation_home`, `resolve_path`, `workspace_dir`, `models_dir`, `resolve_device`, `walk_images`,
+and the `{stem}_mask.png` layout (`mask_path_for`, `find_mask`, `iter_masks`).
 
 [`examples/`](examples/) is one runnable script per feature, API beside CLI, with the GUI panel that
 runs the same thing named.

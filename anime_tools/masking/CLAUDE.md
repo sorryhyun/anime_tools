@@ -17,7 +17,8 @@ are inverses over it (`tests/test_registry_requests.py` round-trips every one, a
 must read back as a default request). Validation lives in `__post_init__`; the CLIs in `cli/` are
 shells that parse, build the request, and turn its `ValueError` into `parser.error`. `load_sam3`
 caches per process on its arguments, so a second pass in one interpreter reuses the model.
-`__init__.py` exposes all eight names lazily.
+`__init__.py` exposes all nine names lazily (`MaskPrompt` among them, the one region a
+`SamMaskRequest.masks` entry is).
 
 ## One prompt on one image
 
@@ -54,9 +55,10 @@ processor output itself. The trainer imports the grounder (`contract.TRAINER_IMP
   `"cuda"` literals to CPU when torch has none. Neither fakes `triton` itself: torch guards its own
   import of it and would take a fake one for real. `tests/test_sam3_import.py` pins the shims.
 - `_masks.py` owns the mask layout — `plan_mask_jobs`, `write_mask`/`write_ignore_mask`
-  (`detected=1 → alpha=0`), the read side (`iter_masks`, and re-exported from the stdlib-only
-  `_mask_paths.py`: `mask_name`/`mask_path_for` and `find_mask`/`mask_candidates`, the
-  mirrored-then-legacy-flat lookup the GUI, Export, exclusion and OCR all use), and
+  (`detected=1 → alpha=0`), the read side (re-exported from the stdlib-only
+  `_mask_paths.py`: `mask_name`/`mask_path_for`, `find_mask`/`mask_candidates` — the
+  mirrored-then-legacy-flat lookup the GUI, Export, exclusion and OCR all use — and
+  `iter_masks`; `anime_tools.paths` re-exports the public three), and
   `mask_run`, the scaffolding a generator wraps its inner loop in (it reads the walk fields of
   `MaskWalkRequest` by attribute). It deliberately does not import `_sam3`; the GUI, Export,
   exclusion and OCR import `_mask_paths` instead, so none of them pays for numpy/PIL to find a mask.

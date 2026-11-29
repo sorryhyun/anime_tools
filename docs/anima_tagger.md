@@ -258,13 +258,14 @@ hints). No file in the checkpoint dir is mutated.
 from anime_tools.tagger import AnimaTagger
 from PIL import Image
 
-tagger = AnimaTagger("models/captioners/anima-tagger-pixai")  # default
+tagger = AnimaTagger.load()  # the default dir, fetched when missing; device auto
+# AnimaTagger(ckpt_dir) is the same model from a dir already on disk
 caption = tagger.predict_caption(Image.open("foo.png"))
 # → "sensitive, 1girl, hatsune miku, vocaloid, @some_artist, blue eyes, ..."
 
-debug = tagger.predict(Image.open("foo.png"))
-# → {"rating": "...", "rating_scores": {...}, "scores": {...},
-#    "kept": {...}, "groups": {"eye_color": "blue eyes", ...}}
+debug = tagger.predict(Image.open("foo.png"))  # keys: tagger.schema.Prediction
+# → {"rating": "...", "rating_scores": {...}, "scores": {...}, "kept": {...},
+#    "thresholds": {...}, "people_count": "...", "groups": {"eye_color": "blue eyes", ...}}
 
 # One forward for a whole batch; the post-processing is per image and the same,
 # so a batch of one answers what the calls above do. What a walk over a tree

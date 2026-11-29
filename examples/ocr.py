@@ -7,8 +7,8 @@
 The stage is the AnimeText text-block detector (torch, fetched on first use)
 with every box read by the manga VL reader (torch, fetched on first use;
 ``python -m anime_tools.downloads ocr`` pre-fetches the pack). The ``--image``
-path below runs the detector alone through ``load_ocr()`` — boxes only, no
-text, which is what the reader is then handed. OCR is not a caption: nothing
+path below is the same two models on one image anywhere on disk, through
+``load_ocr(reader=True)`` — no workspace, no sidecar. OCR is not a caption: nothing
 downstream encodes it, so the stage reads and writes no caption and needs no
 re-encode afterwards.
 """
@@ -33,14 +33,19 @@ def main() -> None:
         os.environ["ANIME_TOOLS_HOME"] = str(Path(args.home).expanduser().resolve())
 
     if args.image:
-        # --- the engine by itself ------------------------------------------
-        from anime_tools._device import resolve_device
+        # --- one image, straight through -----------------------------------
+        # reader=True puts the default VL reader (v8) behind the detector; a
+        # version string ("v7", …) picks another, and reader=False is boxes
+        # only. The floors are plain fields on the engine.
         from anime_tools.ocr import load_ocr
 
-        engine = load_ocr(device=resolve_device())
-        for line in engine.read(Path(args.image)):  # empty OcrLine per text block
+        engine = load_ocr(reader=True)
+        engine.skip_en = not args.keep_en
+        for line in engine.read(Path(args.image)):
             x0, y0, x1, y1 = line.box
-            print(f"{line.seq:3d} ({x0},{y0})-({x1},{y1})")
+            print(
+                f"{line.seq:3d} ({x0},{y0})-({x1},{y1}) {line.score:.2f}  {line.text}"
+            )
         return
 
     # --- the stage ----------------------------------------------------------
@@ -54,8 +59,8 @@ def main() -> None:
     # workspace/ocr/<rel>/{stem}.ocr.txt mirrors the resized tree; each row is
     # ``seq ⇥ x0,y0,x1,y1 ⇥ score ⇥ text``. read_ocr tolerates hand edits.
     if args.apply:
-        from anime_tools._env import resolve_path
         from anime_tools.captions.ocr_sidecar import read_ocr
+        from anime_tools.paths import resolve_path
 
         for sidecar in sorted(resolve_path(req.ocr_dir).rglob("*.ocr.txt"))[:5]:
             print(sidecar.name, [line.text for line in read_ocr(sidecar)])

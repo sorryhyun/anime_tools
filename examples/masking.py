@@ -2,6 +2,7 @@
 
     python examples/masking.py --home ~/data           # print the two requests
     python examples/masking.py --home ~/data --run     # generate + merge
+    python examples/masking.py --image page.png        # one image: boxes + a union mask
 
 Two request objects in ``anime_tools.masking``, each a CLI
 (``python -m anime_tools.masking.cli.{generate_masks,merge_masks}``, hyphenated
@@ -28,12 +29,37 @@ def main() -> None:
     p.add_argument("--home")
     p.add_argument("--image-dir", default="workspace/resized")
     p.add_argument("--run", action="store_true")
+    p.add_argument(
+        "--image", help="ground one image directly instead of building the stage"
+    )
     args = p.parse_args()
     if args.home:
         os.environ["ANIME_TOOLS_HOME"] = str(Path(args.home).expanduser().resolve())
 
-    from anime_tools.masking import MergeMasksRequest, SamMaskRequest
-    from anime_tools.masking.requests import MaskPrompt
+    if args.image:
+        # --- one image, no workspace ------------------------------------------
+        # The library call under every SAM3 pass: the image is encoded once for
+        # all the prompts, and each instance comes back as a Detection (pixel
+        # box, score, (H, W) bool mask, the prompt that found it).
+        from PIL import Image
+
+        from anime_tools.masking import Sam3Grounder, union_mask
+
+        image = Image.open(args.image).convert("RGB")
+        grounder = Sam3Grounder.load()  # catalog checkpoint, fetched; device auto
+        dets = grounder.ground(image, ["girl", "speech bubble"])
+        for d in dets:
+            x0, y0, x1, y1 = (round(v) for v in d.box)
+            print(f"{d.source:<14} {d.score:.2f}  ({x0},{y0})-({x1},{y1})")
+        # OR every instance into one 0/1 mask; ×255 is a viewable L PNG. (A
+        # training mask is the other polarity for what it ignores: 0 = left out
+        # of the loss, which is what an `ignore` MaskPrompt writes.)
+        out = Path(args.image).with_name(Path(args.image).stem + "_union.png")
+        Image.fromarray(union_mask(dets, (image.height, image.width)) * 255).save(out)
+        print("union mask →", out)
+        return
+
+    from anime_tools.masking import MaskPrompt, MergeMasksRequest, SamMaskRequest
 
     # --- SAM3 masks ----------------------------------------------------------
     # One list of regions: `keep` trains only inside them (default: the subject,
@@ -61,8 +87,7 @@ def main() -> None:
     print("$ python -m anime_tools.masking.cli.merge_masks", *merge.to_argv())
 
     # --- where a mask lives (no models) ------------------------------------------
-    from anime_tools._env import resolve_path
-    from anime_tools.masking._masks import iter_masks, mask_path_for
+    from anime_tools.paths import iter_masks, mask_path_for, resolve_path
 
     image = resolve_path(args.image_dir) / "char_a" / "001.png"
     print(

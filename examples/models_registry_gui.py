@@ -33,16 +33,14 @@ def main() -> None:
     # downloads.main(["--list"]) / downloads.main(["sam3", "soft_prompt"]).
 
     # --- the registry ----------------------------------------------------------
-    from anime_tools._request import args_of
     from anime_tools.stages.registry import STAGES
 
     print("\nstages:")
     for stage in STAGES:
         cls = stage.request_class()  # imports the request module, not the stage
-        n = len(args_of(cls))  # the field list the CLI parser and the GUI form share
         hidden = "  [preflight]" if stage.hidden else ""
         print(
-            f"  {stage.id:<12} {stage.panel:<8} {n:2d} flags  python -m {stage.module}{hidden}"
+            f"  {stage.id:<12} {stage.panel:<8} {cls.__name__:<20} python -m {stage.module}{hidden}"
         )
 
     # A stage's parser is generated from its request class, so --help and the
@@ -76,7 +74,10 @@ def main() -> None:
         from anime_tools.gui.server import create_app
 
         app = create_app()
-        routes = sorted(r.path for r in app.routes if r.path.startswith("/api"))
+        # The OpenAPI schema, not ``app.routes``: FastAPI wraps an included
+        # router in an object with no ``path`` (0.141), and the schema is the
+        # public listing of every route either way.
+        routes = sorted(p for p in app.openapi()["paths"] if p.startswith("/api"))
         print("\nGUI routes:", len(routes), "e.g.", routes[:6])
     except ImportError:
         print("\n(fastapi not installed: the GUI half is skipped)")

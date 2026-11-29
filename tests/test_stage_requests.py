@@ -242,6 +242,11 @@ def test_the_tagger_loads_once_per_process(monkeypatch, tmp_path):
             built.append((ckpt_dir, device))
             self.device = FakeDevice()
 
+        @classmethod
+        def load(cls, ckpt_dir, *, device, fetch):
+            assert fetch is False  # load_anima_tagger already fetched it
+            return cls(ckpt_dir, device)
+
         def predict_caption_batch(self, images, min_confidence=0.0):
             return ["1girl"] * len(images)
 

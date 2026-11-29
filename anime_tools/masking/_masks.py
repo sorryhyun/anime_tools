@@ -25,6 +25,7 @@ from anime_tools._walk import walk_images
 from anime_tools.masking._mask_paths import (  # noqa: F401
     MASK_SUFFIX,
     find_mask,
+    iter_masks,
     mask_candidates,
     mask_name,
     mask_path_for,
@@ -177,18 +178,3 @@ def mask_run(args: Any, *, desc: str = "Generating masks") -> Iterator[MaskRun]:
         pool.shutdown()
     # Past the `finally`, so a run that raised does not sign off as if it had not.
     print(f"Masks saved to {mask_dir}/" if items else "No images to process.")
-
-
-# ---- the read side -----------------------------------------------------
-
-
-def iter_masks(mask_dir: Path):
-    """``(rel_dir, path)`` for every mask under ``mask_dir``, recursively.
-
-    ``rel_dir`` is the mirrored source subdir as a string, ``""`` at the root — the key
-    half of ``merge_masks``' ``(rel_dir, name)`` collision rule, so two inputs merge only
-    when the mask sits at the same relative path in both.
-    """
-    for p in sorted(mask_dir.rglob(f"*{MASK_SUFFIX}")):
-        rel = p.parent.relative_to(mask_dir)
-        yield ("" if str(rel) in ("", ".") else str(rel)), p

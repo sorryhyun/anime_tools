@@ -154,10 +154,12 @@ def _vl_engine(
     (:class:`anime_tools.ocr.reread.RereadEngine`).
 
     Takes the device the runner resolved rather than probing again: the two
-    models cannot land on different ones.
+    models cannot land on different ones. The engine itself is
+    :func:`anime_tools.ocr.reread.reread_engine`, the builder
+    ``load_ocr(reader=…)`` uses too.
     """
     from anime_tools.ocr.reader import OcrReader
-    from anime_tools.ocr.reread import RereadEngine
+    from anime_tools.ocr.reread import reread_engine
 
     print(f"Loading the manga VL reader {req.vl_reader} ({device})...", flush=True)
     with phase("load vl reader"):
@@ -167,11 +169,9 @@ def _vl_engine(
     mask_dir = resolve_path(req.mask_dir) if req.mask_dir else None
     if mask_dir is not None and not mask_dir.is_dir():
         raise FileNotFoundError(f"--mask_dir {mask_dir} is not a directory")
-    return RereadEngine(
-        engine=engine,
-        read_boxes=reader.read_boxes_scored,
-        read_pages=reader.read_pages_scored,
-        window_crops=8 * req.vl_batch_size,
+    return reread_engine(
+        engine,
+        reader,
         resized_dir=resized_dir,
         masks=mask_dir,
         comp_min_side=req.comp_min_side,

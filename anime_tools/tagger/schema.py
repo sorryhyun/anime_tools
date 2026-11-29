@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import NotRequired, TypedDict
 
 __all__ = [
     "GIRLS_COUNT_RE",
@@ -21,6 +22,7 @@ __all__ = [
     "RATINGS",
     "SLOT_ORDER",
     "TAG_TYPE_NAMES",
+    "Prediction",
     "TagEntry",
     "dedupe_count_tags",
     "fix_artist_category",
@@ -116,3 +118,34 @@ def fix_artist_category(category: str, name: str) -> str:
     if len(name) >= 2 and name[0] == "@" and not name[1].isspace():
         return "artist"
     return "general"
+
+
+class Prediction(TypedDict):
+    """What :meth:`~anime_tools.tagger.tagger.AnimaTagger.predict` answers — a
+    plain ``dict`` (callers index it); this class only names its keys.
+
+    Tag names are spaced (``long hair``), as a caption spells them.
+    """
+
+    rating: str
+    """The rating head's argmax (one of the checkpoint's ``vocab.json`` ratings)."""
+    rating_scores: dict[str, float]
+    """Every rating's probability."""
+    scores: dict[str, float]
+    """Every in-vocab tag's probability, sentinel slots (``<none:group>``) included."""
+    kept: dict[str, float]
+    """The emitted tags and their probability: over the per-tag F1 threshold,
+    a typed group's tags replaced by its argmax winner, count tags deduped and
+    each slot capped. What :meth:`predict_caption` writes from."""
+    thresholds: dict[str, float]
+    """Every tag's threshold. A shared reference — read-only."""
+    people_count: NotRequired[str]
+    """One of :data:`PEOPLE_COUNT_LABELS`, bucketed from the emitted count tags
+    (absent on a checkpoint without the people head)."""
+    people_count_scores: NotRequired[dict[str, float]]
+    """The people head's own distribution, when the checkpoint has one."""
+    people_count_source: NotRequired[str]
+    """``"count-tag-rule"``: ``people_count`` came from the count tags, not the head."""
+    groups: NotRequired[dict[str, str | None]]
+    """``{group: winner}`` per typed group, ``None`` where the group did not
+    apply or "none of these" won (only when the checkpoint has ``groups.yaml``)."""

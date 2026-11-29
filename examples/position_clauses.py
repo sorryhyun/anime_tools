@@ -103,7 +103,7 @@ def main() -> None:
     # from_report= writes exactly those proposals and loads no model; a caption
     # that changed in between is skipped as ``drifted`` rather than clobbered.
     if not (args.apply or args.flatten):
-        from anime_tools._env import resolve_path
+        from anime_tools.paths import resolve_path
 
         report = resolve_path(position.report_dir) / "report.json"
         data = json.loads(report.read_text(encoding="utf-8"))

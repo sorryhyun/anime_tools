@@ -15,6 +15,7 @@ through this package and must not pick up ``_sam3``'s side effect or the models.
 
 __all__ = [
     "Detection",
+    "MaskPrompt",
     "MergeMasksRequest",
     "Sam3Grounder",
     "SamMaskRequest",
@@ -26,6 +27,7 @@ __all__ = [
 
 _HOME = {
     "Detection": "detection",
+    "MaskPrompt": "requests",
     "MergeMasksRequest": "requests",
     "Sam3Grounder": "grounder",
     "SamMaskRequest": "requests",

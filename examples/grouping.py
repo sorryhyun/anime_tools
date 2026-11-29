@@ -51,8 +51,8 @@ def main() -> None:
     if args.dry:
         return
 
-    from anime_tools._env import resolve_path
     from anime_tools.grouping import run_groups
+    from anime_tools.paths import resolve_path
 
     manifest = run_groups(req)  # also written to req.out
 

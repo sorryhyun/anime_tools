@@ -30,25 +30,21 @@ def main() -> None:
     p.add_argument("--min_confidence", type=float, default=0.0)
     args = p.parse_args()
 
-    from anime_tools._env import resolve_path
-    from anime_tools.tagger.tagger import (
-        DEFAULT_TAGGER_DIR,
-        AnimaTagger,
-        ensure_tagger_checkpoint,
-    )
+    from anime_tools.tagger.tagger import AnimaTagger
 
-    # ensure_tagger_checkpoint fetches any missing checkpoint file (and the
-    # backbone) into the dir; AnimaTagger then loads it. ``stages/_models.py``
-    # caches one per (dir, device) when several stages share a process.
-    ckpt_dir = ensure_tagger_checkpoint(
-        resolve_path(args.tagger_dir or DEFAULT_TAGGER_DIR)
-    )
-    tagger = AnimaTagger(ckpt_dir, device=args.device)
+    # load() fetches any missing checkpoint file (and the backbone) into the dir
+    # — models/captioners/anima-tagger-pixai under the curation home by default
+    # — and resolves the device. ``AnimaTagger(dir)`` is the same model from a
+    # dir already on disk; ``stages/_models.py`` caches one per (dir, device)
+    # when several stages share a process.
+    tagger = AnimaTagger.load(args.tagger_dir, device=args.device)
     image = Image.open(args.image)
 
-    # predict(): everything the heads say. ``kept`` is the thresholded set (per-tag
-    # F1 thresholds, softmax argmax inside a typed group such as hair_color);
-    # ``scores`` is every in-vocab probability; ``groups`` the per-group winner.
+    # predict(): everything the heads say, as a dict whose keys are spelled in
+    # ``anime_tools.tagger.schema.Prediction``. ``kept`` is the thresholded set
+    # (per-tag F1 thresholds, softmax argmax inside a typed group such as
+    # hair_color); ``scores`` is every in-vocab probability; ``groups`` the
+    # per-group winner.
     out = tagger.predict(image)
     print(
         "rating:",

@@ -298,6 +298,8 @@ def test_the_ocr_stage_resolves_one_device_and_gives_it_to_both_models(
             return (([], None) if with_pixels else [] for _ in paths)
 
     class _Reader:
+        batch_size = 32
+
         def read_boxes_scored(self, *a, **kw):
             return []
 
@@ -326,6 +328,73 @@ def test_the_ocr_stage_resolves_one_device_and_gives_it_to_both_models(
     )
     assert probes == [None]
     assert given == ["cuda:7", "cuda:7"]
+
+
+def test_load_ocr_with_a_reader_reads_one_image_outside_any_workspace(
+    tmp_path: Path, monkeypatch
+):
+    """``load_ocr(reader=…)``: detector + reader on the one device it resolved,
+    and ``read(path)`` gives text for an image no workspace holds."""
+    import numpy as np
+    from PIL import Image
+
+    import anime_tools._device as device_mod
+    import anime_tools.ocr.animetext as animetext_mod
+    import anime_tools.ocr.reader as reader_mod
+    from anime_tools.ocr import OcrEngine, RereadEngine, load_ocr
+
+    page = tmp_path / "anywhere" / "page.png"
+    page.parent.mkdir()
+    Image.new("RGB", (200, 120), "white").save(page)
+    given: dict[str, list] = {"det": [], "reader": []}
+
+    class _Detector:
+        def prepare(self, bgr):
+            return None
+
+        def forward_batch(self, prepared):
+            return [None] * len(prepared)
+
+        def boxes(self, raw, prepared, shape):
+            quad = np.array([[10, 10], [90, 10], [90, 50], [10, 50]], dtype=float)
+            return [(quad, 0.9)]
+
+    class _Reader:
+        batch_size = 4
+
+        def read_boxes_scored(self, bgr, boxes):
+            return [("ぱんぱん", 0.95) for _ in boxes]
+
+        def read_pages_scored(self, pages):
+            return [self.read_boxes_scored(bgr, boxes) for bgr, boxes in pages]
+
+    def fake_det_load(cls, model_dir=None, *, device, conf, nest, **_):
+        given["det"].append(device)
+        return _Detector()
+
+    def fake_reader_load(*, device, batch_size, version):
+        given["reader"].append((device, batch_size, version))
+        return _Reader()
+
+    monkeypatch.setattr(device_mod, "resolve_device", lambda d=None: d or "cuda:3")
+    monkeypatch.setattr(
+        animetext_mod.AnimeTextDetector, "load", classmethod(fake_det_load)
+    )
+    monkeypatch.setattr(reader_mod.OcrReader, "load", fake_reader_load)
+
+    assert isinstance(load_ocr(), OcrEngine) and given["reader"] == []
+    engine = load_ocr(reader=True, batch_size=4)
+    assert isinstance(engine, RereadEngine) and engine.resized_dir is None
+    assert engine.window_crops == 8 * 4
+    lines = engine.read(page)
+    assert [(ln.seq, ln.box, ln.text, ln.det) for ln in lines] == [
+        (1, (10, 10, 90, 50), "ぱんぱん", 0.9)
+    ]
+    assert given["det"] == ["cuda:3", "cuda:3"]
+    assert given["reader"] == [("cuda:3", 4, reader_mod.DEFAULT_VERSION)]
+
+    load_ocr(device="cpu", reader="v7")
+    assert given["reader"][-1] == ("cpu", 32, "v7")
 
 
 def test_the_ocr_request_declares_the_device_flag_like_every_stage():

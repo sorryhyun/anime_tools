@@ -73,18 +73,10 @@ def keep_line(ln: Any) -> bool:
 def load_reread_engine(device: str):
     """The AnimeText detector with the OCR reader re-reading its boxes, kept
     down to the detector's own floor (the floors above decide afterwards)."""
-    from pathlib import Path
-
     from anime_tools.ocr import load_ocr
     from anime_tools.ocr.animetext import DEFAULT_CONF
-    from anime_tools.ocr.reader import OcrReader
-    from anime_tools.ocr.reread import RereadEngine
 
-    reader = OcrReader.load(device=device)
-    return RereadEngine(
-        engine=load_ocr(device=device),
-        read_boxes=reader.read_boxes_scored,
-        resized_dir=Path("/"),
-        skip_en=False,
-        min_det=DEFAULT_CONF,
-    )
+    engine = load_ocr(device=device, reader=True, batch_size=16)
+    engine.skip_en = False
+    engine.min_det = DEFAULT_CONF
+    return engine

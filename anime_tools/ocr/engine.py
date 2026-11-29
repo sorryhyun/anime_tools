@@ -4,7 +4,9 @@
 — the AnimeText text-block detector (:mod:`anime_tools.ocr.animetext`), the one
 the package ships — and is **detect-only**: every box the detector keeps becomes
 a line with no text, in reading order, for the re-reader
-(:mod:`anime_tools.ocr.reread`, the manga VL reader) to fill. The recognition
+(:mod:`anime_tools.ocr.reread`, the manga VL reader) to fill.
+:func:`load_ocr` with ``reader=`` hands back the engine with that reader
+already behind it. The recognition
 half that used to live here (a CTC line recognizer and its DB line detector)
 was retired 2026-09-07, and the engine moved off onnxruntime onto torch
 2026-09-09 (it was ``_onnx.py`` until then).
@@ -249,32 +251,54 @@ class OcrEngine:
 
 def load_ocr(
     *,
-    device: str = "cpu",
+    device: str | None = None,
+    reader: bool | str = False,
+    batch_size: int = 32,
     min_box_px: int = 12,
     max_boxes: int = 64,
     chunk_size: int = 64,
     workers: int = 4,
     det_conf: float | None = None,
     det_nest: str = "inner",
-) -> OcrEngine:
-    """The detect-only engine over the AnimeText detector, on one device. The
-    one entry point a stage calls.
+):
+    """The AnimeText detector on one device (``None`` = auto), and with
+    ``reader`` the manga VL reader behind it. The one entry point a stage calls.
+
+    ``reader=False`` answers the detect-only :class:`OcrEngine`: every box as an
+    empty line. ``reader=True`` loads the default reader
+    (:data:`~anime_tools.ocr.reader.DEFAULT_VERSION`, v8) and a version string
+    (:data:`~anime_tools.ocr.reader.READER_VERSIONS`) picks one; the answer is
+    then a :class:`~anime_tools.ocr.reread.RereadEngine` whose ``read(path)``
+    gives the lines with their text, for any image on disk. Its floors are the
+    stage's defaults and are plain fields (``engine.skip_en = False`` keeps
+    ASCII-only lines). ``batch_size`` is the reader's crops per forward.
 
     ``det_conf`` / ``det_nest`` are the detector's score floor and nesting
-    policy (:mod:`anime_tools.ocr.animetext`); the weights are fetched on first
-    use.
+    policy (:mod:`anime_tools.ocr.animetext`); the weights of both models are
+    fetched on first use, and both land on the one device resolved here.
     """
+    from anime_tools._device import resolve_device
     from anime_tools.ocr.animetext import DEFAULT_CONF, AnimeTextDetector
 
+    device = resolve_device(device)
     det: Detector = AnimeTextDetector.load(
         device=device,
         conf=DEFAULT_CONF if det_conf is None else det_conf,
         nest=det_nest,
     )
-    return OcrEngine(
+    engine = OcrEngine(
         detector=det,
         min_box_px=min_box_px,
         max_boxes=max_boxes,
         chunk_size=chunk_size,
         workers=workers,
     )
+    if reader is False:
+        return engine
+
+    from anime_tools.ocr.reader import DEFAULT_VERSION, OcrReader
+    from anime_tools.ocr.reread import reread_engine
+
+    version = DEFAULT_VERSION if reader is True else str(reader)
+    vl = OcrReader.load(device=device, batch_size=batch_size, version=version)
+    return reread_engine(engine, vl)

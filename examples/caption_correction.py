@@ -16,7 +16,6 @@ import tempfile
 from pathlib import Path
 
 from anime_tools import workspace as WS
-from anime_tools._env import curation_home
 from anime_tools.captions.correction import (
     CaptionCorrectionOptions,
     correct_caption,
@@ -32,7 +31,7 @@ from anime_tools.captions.variants import (
     variants_sidecar_path,
     write_variants_sidecar,
 )
-from anime_tools.stages._caption_io import write_caption
+from anime_tools.paths import curation_home
 
 MESSY = (
     "long hair, questionable, 1girl, Akita_Neru, smile, vocaloid, "
@@ -92,7 +91,7 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as tmp:
         caption = Path(tmp) / "001.txt"
-        write_caption(caption, variants[0], newline=True)
+        caption.write_text(variants[0] + "\n", encoding="utf-8")
         sidecar = variants_sidecar_path(caption)  # 001.variants.txt
         write_variants_sidecar(sidecar, [(f"v{i}", v) for i, v in enumerate(variants)])
         print("\nsidecar rows:", [label for label, _ in read_variants_sidecar(sidecar)])
@@ -100,13 +99,14 @@ def main() -> None:
         # --- history: what a write replaced -------------------------------
         # Every caption write in the package pushes the old text first, so a
         # run needs no Apply gate: the previous version is a badge, and Undo
-        # replays the report backwards. ``history_by`` names the writer.
-        write_caption(
-            caption, "safe, 1girl, edited", newline=True, history_by="example"
-        )
-        # Same thing by hand: record the text you are *about to* replace.
-        push_history(caption, "safe, 1girl, edited", by="example-by-hand")
-        caption.write_text("safe, 1girl, edited twice\n", encoding="utf-8")
+        # replays the report backwards. By hand: record the text you are
+        # *about to* replace (``by`` names the writer), then write.
+        for by, text in (
+            ("example", "safe, 1girl, edited"),
+            ("example-2", "safe, 1girl, edited twice"),
+        ):
+            push_history(caption, caption.read_text(encoding="utf-8"), by=by)
+            caption.write_text(text + "\n", encoding="utf-8")
         for entry in read_history(caption.with_name("001.history.txt")):
             print(f"  {entry.label('revised')}  {entry.note()}  {entry.text[:40]}…")
 

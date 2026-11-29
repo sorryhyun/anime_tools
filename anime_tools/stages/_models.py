@@ -44,7 +44,10 @@ def load_anima_tagger(
         if loaded is None:
             if not quiet:
                 print(f"Loading Anima Tagger from {ckpt_dir} ({dev})...", flush=True)
-            loaded = _LOADED[key] = (AnimaTagger(ckpt_dir, device=dev), ckpt_dir)
+            loaded = _LOADED[key] = (
+                AnimaTagger.load(ckpt_dir, device=dev, fetch=False),
+                ckpt_dir,
+            )
     return loaded
 
 

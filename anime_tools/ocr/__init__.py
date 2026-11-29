@@ -1,15 +1,24 @@
 """OCR, as a curation-side reader of what an image says.
 
+One image in, its text out::
+
+    from anime_tools.ocr import load_ocr
+
+    engine = load_ocr(reader=True)  # detector + the default reader (v8)
+    for line in engine.read(Path("page.png")):
+        print(line.box, line.text)
+
 Two models, one seam. :func:`load_ocr` builds the detect-only
 :class:`OcrEngine` over the AnimeText text-block detector
 (:mod:`anime_tools.ocr.animetext`, ``AnimeTextDetector``; YOLO12 on
 torch through :mod:`anime_tools.vision.yolo12`, weights fetched on first use
 under a licence this package does not carry): one detector for balloon lines and the SFX drawn onto the artwork,
 answering every box as an empty :class:`~anime_tools.captions.ocr_sidecar.OcrLine`
-in reading order. The manga VL reader — a fine-tuned PaddleOCR-VL-1.6 that reads
+in reading order (``reader=`` puts the VL reader behind it). The manga VL reader — a fine-tuned PaddleOCR-VL-1.6 that reads
 hand-lettered onomatopoeia, hearts and small kana natively — is
-:mod:`anime_tools.ocr.reader` (``OcrReader``), imported explicitly because it pulls
-torch; it reads crops another detector boxed, never pages.
+:mod:`anime_tools.ocr.reader` (``OcrReader``, exported here lazily so this
+package still imports without torch); it reads crops another detector boxed,
+never pages.
 :mod:`anime_tools.ocr.reread` is the seam: :class:`~anime_tools.ocr.reread.RereadEngine`
 runs every box (and, with a text mask, the mask's uncovered components) through
 the reader, and what the OCR stage writes is what came back.
@@ -29,6 +38,21 @@ __all__ = [
     "AnimeTextWeightsMissing",
     "Detector",
     "OcrEngine",
+    "OcrReader",
+    "RereadEngine",
     "load_ocr",
     "reading_order",
 ]
+
+_LAZY = {"OcrReader": "reader", "RereadEngine": "reread"}
+
+
+def __getattr__(name: str):
+    # Lazy (PEP 562): the reader pulls torch and transformers at load time and
+    # its module is the heavy half; ``import anime_tools.ocr`` stays torch-free.
+    module = _LAZY.get(name)
+    if module is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    import importlib
+
+    return getattr(importlib.import_module(f"{__name__}.{module}"), name)
