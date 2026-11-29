@@ -29,7 +29,7 @@ from anime_tools.masking._sam3 import (
     load_sam3,
     make_processor,
 )
-from anime_tools.masking.detection import Detection
+from anime_tools.masking.detection import Detection, as_mask2d
 
 SOFT_SOURCE = "soft prompt"
 """The :attr:`Detection.source` of an instance a soft prompt grounded (a text
@@ -69,10 +69,7 @@ def _detections(out: dict, source: str) -> list[Detection]:
     for i, (box, score) in enumerate(zip(boxes, scores, strict=True)):
         mask = None
         if masks is not None and i < len(masks):
-            mask = np.asarray(masks[i])
-            while mask.ndim > 2:
-                mask = mask[0]
-            mask = mask > 0.5
+            mask = as_mask2d(masks[i])
         dets.append(
             Detection(
                 box=tuple(float(v) for v in box),

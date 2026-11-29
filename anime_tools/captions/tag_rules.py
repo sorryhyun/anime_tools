@@ -114,9 +114,14 @@ def apply_replacements(content: str, rules: TagRules) -> str:
     return content
 
 
-def parse_caption(content: str, rules: TagRules) -> list[str]:
-    """Split a raw caption string into a clean tag list under ``rules``,
-    keeping the survivors in their original order."""
+def bag_tags(content: str, rules: TagRules) -> list[str]:
+    """A clause-free tag bag as a clean tag list under ``rules``, keeping the
+    survivors in their original order.
+
+    Not a caption parser: a caption with clauses goes through
+    :func:`anime_tools.captions.position_clauses.parse_caption` first and only
+    its flat bag comes here. The whole-string replacements need the string, and
+    a raw comma split keeps a tag's own trailing period (``c.c.``)."""
     content = apply_replacements(content, rules).strip()
     if not content:
         return []

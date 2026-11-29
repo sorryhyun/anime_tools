@@ -12,12 +12,21 @@ of a stage whoever is driving it.
 
 from __future__ import annotations
 
+import argparse
 import importlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-__all__ = ["BY_ID", "PANELS", "STAGES", "Stage", "request_class", "resolve"]
+__all__ = [
+    "BY_ID",
+    "PANELS",
+    "STAGES",
+    "Stage",
+    "request_class",
+    "resolve",
+    "stage_cli",
+]
 
 
 def resolve(spec: str):
@@ -230,3 +239,37 @@ BY_ID: dict[str, Stage] = {s.id: s for s in STAGES}
 
 PANELS: tuple[str, ...] = tuple(dict.fromkeys(s.panel for s in STAGES if not s.hidden))
 """The dock's buttons, in registry order. Hidden stages contribute none."""
+
+
+def stage_cli(
+    stage_id: str,
+    *,
+    usage_errors: tuple[type[Exception], ...] = (),
+    **parser_kw: Any,
+) -> tuple[Callable[[], argparse.ArgumentParser], Callable[[list[str] | None], None]]:
+    """``(build_parser, main)`` for the ``python -m`` shell of ``stage_id``.
+
+    Every stage's shell is the same three lines — build the request's parser,
+    read the request off argv, hand it to the runner — so each shell module is
+    ``build_parser, main = stage_cli("<id>")``. A ``FileNotFoundError`` (the
+    resize preflight's, a missing input) exits with its message rather than a
+    traceback; an exception in ``usage_errors`` is reported as argparse reports a
+    bad flag. The runner is resolved inside ``main``, so importing a shell for its
+    parser loads no model code.
+    """
+    stage = BY_ID[stage_id]
+
+    def build_parser() -> argparse.ArgumentParser:
+        return stage.request_class().parser(**parser_kw)
+
+    def main(argv: list[str] | None = None) -> None:
+        parser = build_parser()
+        req = stage.request_class().from_argv(parser, argv)
+        try:
+            stage.runner()(req)
+        except FileNotFoundError as e:
+            raise SystemExit(str(e)) from e
+        except usage_errors as e:
+            parser.error(str(e))
+
+    return build_parser, main

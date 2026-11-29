@@ -160,10 +160,7 @@ def _caption_tags(caption: str) -> list[str]:
     """Every taxonomy tag of ``caption`` in reading order: the flat bag, then
     each position clause's tags. Clause headers and text clauses are not tags."""
     parsed = parse_caption(caption)
-    return [
-        *parsed.flat_tags,
-        *(t for c in parsed.position_clauses for t in c.tags),
-    ]
+    return list(parsed.all_tags)
 
 
 def filter_to_colors(caption: str) -> str:

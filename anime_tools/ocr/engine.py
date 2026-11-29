@@ -260,6 +260,7 @@ def load_ocr(
     workers: int = 4,
     det_conf: float | None = None,
     det_nest: str = "inner",
+    **floors,
 ):
     """The AnimeText detector on one device (``None`` = auto), and with
     ``reader`` the manga VL reader behind it. The one entry point a stage calls.
@@ -270,8 +271,10 @@ def load_ocr(
     (:data:`~anime_tools.ocr.reader.READER_VERSIONS`) picks one; the answer is
     then a :class:`~anime_tools.ocr.reread.RereadEngine` whose ``read(path)``
     gives the lines with their text, for any image on disk. Its floors are the
-    stage's defaults and are plain fields (``engine.skip_en = False`` keeps
-    ASCII-only lines). ``batch_size`` is the reader's crops per forward.
+    stage's defaults unless ``floors`` names them (``skip_en=False`` keeps
+    ASCII-only lines; any :class:`~anime_tools.ocr.reread.RereadEngine` field —
+    ``min_det``, ``min_chars``, ``masks`` + ``resized_dir`` … — goes through as
+    given). ``batch_size`` is the reader's crops per forward.
 
     ``det_conf`` / ``det_nest`` are the detector's score floor and nesting
     policy (:mod:`anime_tools.ocr.animetext`); the weights of both models are
@@ -294,6 +297,8 @@ def load_ocr(
         workers=workers,
     )
     if reader is False:
+        if floors:
+            raise TypeError(f"reader floors without a reader: {sorted(floors)}")
         return engine
 
     from anime_tools.ocr.reader import DEFAULT_VERSION, OcrReader
@@ -301,4 +306,4 @@ def load_ocr(
 
     version = DEFAULT_VERSION if reader is True else str(reader)
     vl = OcrReader.load(device=device, batch_size=batch_size, version=version)
-    return reread_engine(engine, vl)
+    return reread_engine(engine, vl, **floors)

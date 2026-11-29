@@ -311,24 +311,14 @@ def test_undo_refuses_a_report_that_never_recorded_the_targets_own_text(home, ro
 # ---- the shapes stay in step with the stages they mirror ---------------
 
 
-def test_the_report_shapes_match_the_stages_own_replay_specs():
-    """:data:`P.SHAPES` holds a copy of each CLI's ``REPLAY_SPEC``, kept out of the
-    server process because those modules import torch; the ``ReplaySpec`` class
-    itself is imported, so this compares whole objects.
-    """
-    from anime_tools.stages.cli.audit_multiview import REPLAY_SPEC as audit
-    from anime_tools.stages.cli.autotag_captions import REPLAY_SPEC as autotag
-    from anime_tools.stages.cli.correct_captions import REPLAY_SPEC as correct
-    from anime_tools.stages.cli.drop_group_captions import REPLAY_SPEC as drop_groups
-    from anime_tools.stages.cli.position_captions import REPLAY_SPEC as position
+def test_every_replaying_stage_has_a_report_shape():
+    """:data:`P.SHAPES` is ``contract.REPLAY_SHAPES`` — the objects the stage
+    runners replay through — and names exactly the stages whose report the
+    GUI's Undo can read back."""
+    from anime_tools.contract import REPLAY_SHAPES
 
-    assert P.SHAPES == {
-        "autotag": autotag,
-        "correct": correct,
-        "drop_groups": drop_groups,
-        "position": position,
-        "audit": audit,
-    }
+    assert P.SHAPES is REPLAY_SHAPES
+    assert set(P.SHAPES) == {"autotag", "correct", "drop_groups", "position", "audit"}
 
 
 def test_the_audit_gate_is_the_only_thing_its_replay_closes_over():
@@ -337,8 +327,9 @@ def test_the_audit_gate_is_the_only_thing_its_replay_closes_over():
     """
     from dataclasses import replace
 
-    from anime_tools.stages.cli.audit_multiview import REPLAY_SPEC as audit
+    from anime_tools.contract import REPLAY_SHAPES
 
+    audit = REPLAY_SHAPES["audit"]
     assert audit.ok_status is None and audit.row_filter is None
     gated = replace(audit, row_filter=lambda row: True)
     assert replace(gated, row_filter=None) == audit

@@ -303,14 +303,7 @@ def write_corrected_preprocess_captions(
         real_tags = set()
         for e in entries:
             parsed = parse_caption(e.corrected)
-            real_tags.update(
-                key
-                for t in (
-                    *parsed.flat_tags,
-                    *(t for c in parsed.position_clauses for t in c.tags),
-                )
-                if (key := normalize_tag(t))
-            )
+            real_tags.update(key for t in parsed.all_tags if (key := normalize_tag(t)))
         erasure_pool = build_erasure_token_pool(
             qwen3_tokenizer, t5_tokenizer, exclude=real_tags
         )

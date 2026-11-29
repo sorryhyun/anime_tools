@@ -14,7 +14,6 @@ from anime_tools._request import args_of
 from anime_tools.grouping.requests import GroupRequest
 from anime_tools.stages.cli import (
     audit_apply_curated,
-    audit_multiview,
     autotag_captions,
 )
 from anime_tools.stages.position_captions import PositionCaptionOptions
@@ -83,7 +82,7 @@ def test_the_curated_apply_reads_the_report_the_audit_writes():
     ``--report_dir`` default plus the file written there."""
     parser = audit_apply_curated.build_parser()
     report = next(a for a in parser._actions if a.dest == "report")
-    assert report.default == f"{audit_multiview.DEFAULT_REPORT_DIR}/report.json"
+    assert report.default == f"{AuditRequest.report_dir}/report.json"
 
 
 # ---- the detection block --------------------------------------------------

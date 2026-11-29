@@ -1,25 +1,18 @@
 """``python -m anime_tools.masking.cli.generate_masks`` — the shell over
-:class:`anime_tools.masking.requests.SamMaskRequest`, which carries the flags and
-the doc (``--help`` prints it)."""
+:class:`anime_tools.masking.requests.SamMaskRequest`, which carries the flags and the doc
+(``--help`` prints it)."""
 
 from __future__ import annotations
 
 import argparse
 
-from anime_tools.masking.requests import SamMaskRequest
+from anime_tools.stages.registry import stage_cli
 
 __all__ = ["build_parser", "main"]
 
-
-def build_parser() -> argparse.ArgumentParser:
-    return SamMaskRequest.parser(formatter_class=argparse.RawDescriptionHelpFormatter)
-
-
-def main(argv: list[str] | None = None) -> None:
-    from anime_tools.masking.sam import run_sam_masks
-
-    run_sam_masks(SamMaskRequest.from_argv(build_parser(), argv))
-
+build_parser, main = stage_cli(
+    "masks_sam", formatter_class=argparse.RawDescriptionHelpFormatter
+)
 
 if __name__ == "__main__":
     main()

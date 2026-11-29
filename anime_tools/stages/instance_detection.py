@@ -21,7 +21,7 @@ from anime_tools import _boxes
 # The record a grounding pass returns is masking's (``masking/detection.py``,
 # numpy only): ``source`` is ``"subject"`` for the subject prompt here, else the
 # part prompt itself, and rides into the report.
-from anime_tools.masking.detection import Detection, mask_box_fill
+from anime_tools.masking.detection import Detection, as_mask2d, mask_box_fill
 
 # The geometry is the package's one spelling (``anime_tools/_boxes.py``),
 # re-exported under the names the position stage's ``__all__`` publishes.
@@ -35,12 +35,7 @@ box_containment = _boxes.containment
 
 def _binary_mask(det: Detection) -> np.ndarray | None:
     """The detection's mask as a 2-D boolean array, or ``None`` if it has none."""
-    if det.mask is None:
-        return None
-    mask = np.asarray(det.mask)
-    while mask.ndim > 2:
-        mask = mask[0]
-    return mask > 0.5
+    return None if det.mask is None else as_mask2d(det.mask)
 
 
 def mask_containment(a: Detection, b: Detection) -> float | None:
@@ -175,20 +170,13 @@ def drop_small_boxes(
     return [d for d in detections if box_area(d.box) >= floor]
 
 
-def _mask2d(mask) -> np.ndarray:
-    region = np.asarray(mask)
-    if region.ndim == 3:
-        region = region[0]
-    return region > 0.5
-
-
 def other_masks(dets: Sequence[Detection], index: int) -> np.ndarray | None:
     """Union of every subject mask but ``dets[index]``'s; None when none has one."""
     union = None
     for j, det in enumerate(dets):
         if j == index or det.mask is None or det.source != "subject":
             continue
-        region = _mask2d(det.mask)
+        region = as_mask2d(det.mask)
         union = region if union is None else union | region
     return union
 
@@ -218,7 +206,7 @@ def crop_instance(
     x1, y1, x2, y2 = det.box
     mask = None
     if det.mask is not None and blank:
-        mask = _mask2d(det.mask)
+        mask = as_mask2d(det.mask)
         if dilate > 0:
             # Here, not at the top: the request half imports this module, and
             # cv2 stays out of it (tests/test_registry_requests.py).

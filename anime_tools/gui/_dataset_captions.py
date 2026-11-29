@@ -14,13 +14,13 @@ from typing import Any
 
 from anime_tools.captions.history import (
     history_sidecar_path,
-    push_history,
     read_history,
 )
 from anime_tools.captions.position_clauses import parse_caption, tag_spans
 from anime_tools.captions.variants import read_variants_sidecar, variants_sidecar_path
 from anime_tools.gui._dataset_roots import DatasetError, Roots, _rel_key, rel_to_home
-from anime_tools.stages._walk_captions import master_caption
+from anime_tools.stages._caption_io import write_caption as write_caption_file
+from anime_tools.stages._walk_captions import master_caption, read_if_file
 
 
 @dataclass(frozen=True)
@@ -213,7 +213,7 @@ def _caption_entry(
         exists=exists,
         editable=editable,
         mtime=p.stat().st_mtime if exists else None,
-        text=p.read_text(encoding="utf-8").strip() if exists else "",
+        text=read_if_file(p),
         rung=rung,
         note=note,
     )
@@ -290,10 +290,9 @@ def write_caption(roots: Roots, rel_str: str, kind: str, text: str) -> dict[str,
 
     caps = caption_paths(roots, rel)
     p = caption_write_path(roots, rel, kind)
-    if kind in HISTORY_OF and p.is_file():
-        push_history(p, p.read_text(encoding="utf-8").strip(), by="edit")
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(body, encoding="utf-8")
+    # The variants sidecar is left in place on purpose: the panel reports it as
+    # stale (below) rather than deleting what a TE step may still want to see.
+    write_caption_file(p, body, history_by="edit" if kind in HISTORY_OF else None)
 
     entry = _caption_entry(kind, p, editable=True)
     # The sidecar was generated from the previous revised text, so its v0 no

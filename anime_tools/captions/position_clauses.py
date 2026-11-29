@@ -210,6 +210,16 @@ class ParsedCaption:
         return tuple(c for c in self.clauses if c.is_text)
 
     @property
+    def all_tags(self) -> tuple[str, ...]:
+        """Every tag the caption states, in caption order: the flat bag, then
+        each position clause's tags. A text clause's lines are lettering, not
+        tags, and are left out."""
+        return (
+            *self.flat_tags,
+            *(t for c in self.position_clauses for t in c.tags),
+        )
+
+    @property
     def tag_keys(self) -> frozenset[str]:
         """The flat bag as a lookup set, in :func:`normalize_tag` form.
 
@@ -471,10 +481,7 @@ def flatten_caption(caption: str) -> str:
     parsed = parse_caption(caption)
     seen: set[str] = set()
     flat: list[str] = []
-    for tag in (
-        *parsed.flat_tags,
-        *(t for c in parsed.position_clauses for t in c.tags),
-    ):
+    for tag in parsed.all_tags:
         # Same key as `tag_keys`: a tag moved out in space form must not come
         # back beside its own underscore spelling.
         key = normalize_tag(tag)

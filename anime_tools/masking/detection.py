@@ -32,7 +32,10 @@ class Detection:
     source: str = "subject"
 
 
-def _mask2d(mask) -> np.ndarray:
+def as_mask2d(mask) -> np.ndarray:
+    """``mask`` as an ``(H, W)`` bool array: leading singleton axes (SAM3's
+    ``(1, H, W)``, a batched ``(1, 1, H, W)``) peeled off, then thresholded at
+    0.5. The one squeeze every reader of a :attr:`Detection.mask` goes through."""
     region = np.asarray(mask)
     while region.ndim > 2:
         region = region[0]
@@ -47,7 +50,7 @@ def mask_box_fill(det: Detection) -> float | None:
     """
     if det.mask is None:
         return None
-    mask = _mask2d(det.mask)
+    mask = as_mask2d(det.mask)
     height, width = mask.shape
     x1, y1, x2, y2 = det.box
     window = mask[
@@ -63,8 +66,8 @@ def union_mask(dets: Iterable[Detection], shape: tuple[int, int]) -> np.ndarray:
     out = np.zeros(shape, dtype=np.uint8)
     for det in dets:
         if det.mask is not None:
-            out |= _mask2d(det.mask).astype(np.uint8)
+            out |= as_mask2d(det.mask).astype(np.uint8)
     return out
 
 
-__all__ = ["Detection", "mask_box_fill", "union_mask"]
+__all__ = ["Detection", "as_mask2d", "mask_box_fill", "union_mask"]

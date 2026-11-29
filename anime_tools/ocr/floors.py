@@ -76,7 +76,6 @@ def load_reread_engine(device: str):
     from anime_tools.ocr import load_ocr
     from anime_tools.ocr.animetext import DEFAULT_CONF
 
-    engine = load_ocr(device=device, reader=True, batch_size=16)
-    engine.skip_en = False
-    engine.min_det = DEFAULT_CONF
-    return engine
+    return load_ocr(
+        device=device, reader=True, batch_size=16, skip_en=False, min_det=DEFAULT_CONF
+    )

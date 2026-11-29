@@ -4,52 +4,29 @@ and the doc (``--help`` prints it). See ``docs/position_captions.md``."""
 
 from __future__ import annotations
 
-import argparse
+import shlex
+from typing import TYPE_CHECKING
 
-from anime_tools.contract import REPLAY_SHAPES
-from anime_tools.stages.position_captions import PositionCaptionOptions
-from anime_tools.stages.requests import DEFAULT_MAX_TOKENS, PositionRequest
+from anime_tools.stages.registry import stage_cli
+from anime_tools.stages.requests import PositionRequest
 
-__all__ = [
-    "DEFAULT_MAX_TOKENS",
-    "DEFAULT_REPORT_DIR",
-    "REPLAY_SPEC",
-    "PositionRequest",
-    "build_parser",
-    "main",
-    "options_from_flag_string",
-]
+if TYPE_CHECKING:
+    from anime_tools.stages._options import PositionCaptionOptions
 
-# ``drop_variants`` mirrors the stage's own write: a stale
-# ``{stem}.variants.txt`` outranks ``{stem}.txt`` at encode time.
-REPLAY_SPEC = REPLAY_SHAPES["position"]
-"""The shape ``run_position`` replays this stage's report through — the same
-object ``gui/proposals.py`` reads from ``contract.REPLAY_SHAPES``."""
+__all__ = ["build_parser", "main", "options_from_flag_string"]
 
-DEFAULT_REPORT_DIR = PositionRequest.report_dir
-
-
-def build_parser() -> argparse.ArgumentParser:
-    return PositionRequest.parser()
+build_parser, main = stage_cli("position")
 
 
 def options_from_flag_string(
     flags: str,
 ) -> tuple[PositionCaptionOptions, PositionRequest]:
     """Parse a flag *string* through this CLI's own parser (the A/B and review
-    CLIs take one per arm). Returns ``(options, request)`` — the request too,
-    since the detector and tagger are built from it."""
-    req = PositionRequest.from_argv(build_parser(), flags.split())
+    CLIs take one per arm), split as a shell would split it. Returns
+    ``(options, request)`` — the request too, since the detector and tagger are
+    built from it."""
+    req = PositionRequest.from_argv(build_parser(), shlex.split(flags))
     return req.options(), req
-
-
-def main(argv: list[str] | None = None) -> None:
-    from anime_tools.stages.position_captions import run_position
-
-    try:
-        run_position(PositionRequest.from_argv(build_parser(), argv))
-    except FileNotFoundError as e:
-        raise SystemExit(str(e)) from e
 
 
 if __name__ == "__main__":

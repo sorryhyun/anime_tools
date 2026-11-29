@@ -189,13 +189,11 @@ def _classify(
     recover_positional: bool = True,
 ) -> dict[str, list[str]]:
     # Flat bag first (order preserved — the positional recovery below reads the
-    # danbooru pre-`@artist` band off it), then each clause's tags, which belong
-    # in the index but must stay out of the pre-artist band.
+    # danbooru pre-`@artist` band off it), then each position clause's tags,
+    # which belong in the index but must stay out of the pre-artist band. A text
+    # clause's quoted lettering is not a tag and is never indexed.
     parsed = parse_caption(text)
-    tags = [
-        t.strip().lower()
-        for t in (*parsed.flat_tags, *(t for c in parsed.clauses for t in c.tags))
-    ]
+    tags = [t.strip().lower() for t in parsed.all_tags]
     tags = [t for t in tags if t]
     bare = set(tags)
     out: dict[str, list[str]] = {axis: [] for axis in (*VOCAB_AXES, "artist")}

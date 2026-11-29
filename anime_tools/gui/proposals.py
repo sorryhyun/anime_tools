@@ -4,9 +4,10 @@ Keys a report's rows by *dataset rel* (what the sidebar selects) so the caption
 panel can show a proposal beside the caption it would replace. :func:`undo` is the
 same reading in reverse, guarded on the file still holding what the run put there.
 
-The :data:`SHAPES` instances are hand-copied from each stage CLI's ``REPLAY_SPEC``;
-importing one would pull torch into the server process. The class, the report
-reader and the drift ladder come from :mod:`anime_tools.stages.replay`.
+:data:`SHAPES` is :data:`anime_tools.contract.REPLAY_SHAPES`, the objects the
+stage runners replay through; the contract leaf keeps torch out of the server
+process. The class, the report reader and the drift ladder come from
+:mod:`anime_tools.stages.replay`.
 """
 
 from __future__ import annotations

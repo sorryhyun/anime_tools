@@ -12,10 +12,9 @@ from __future__ import annotations
 import argparse
 import logging
 
-from anime_tools._device import add_device_arg, resolve_device
+from anime_tools._device import add_device_arg
 from anime_tools._env import resolve_path, setup_logging
 from anime_tools.contract import AUTOTAG_RESULT_PREFIX
-from anime_tools.tagger.fetch import ensure_tagger_checkpoint
 from anime_tools.tagger.tagger import DEFAULT_TAGGER_DIR, AnimaTagger
 
 # Sentinel prefix the GUI greps for in the job's stdout. Tab-separated so the
@@ -49,9 +48,7 @@ def main() -> None:
     if not image_path.exists():
         raise SystemExit(f"image not found: {image_path}")
 
-    ckpt_dir = ensure_tagger_checkpoint(resolve_path(args.tagger_dir))
-    device = resolve_device(args.device)
-    tagger = AnimaTagger(ckpt_dir, device=device)
+    tagger = AnimaTagger.load(args.tagger_dir, device=args.device)
     caption = tagger.predict_caption(
         Image.open(image_path), min_confidence=args.min_confidence
     )

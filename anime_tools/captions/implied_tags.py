@@ -84,13 +84,7 @@ def drop_implied_tags(text: str, *, keep: Iterable[str] = ()) -> ImpliedDropResu
     :func:`~anime_tools.captions.position_clauses.partition_tags`."""
     shield = frozenset(normalize_tag(t) for t in keep)
     parsed = parse_caption(text)
-    everything = frozenset(
-        normalize_tag(t)
-        for t in (
-            *parsed.flat_tags,
-            *(t for c in parsed.position_clauses for t in c.tags),
-        )
-    )
+    everything = frozenset(normalize_tag(t) for t in parsed.all_tags)
     own: dict[PositionClause, frozenset[str]] = {}
 
     def implied(tag: str, clause: PositionClause | None) -> bool:

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from anime_tools.captions.ocr_sidecar import (
     OCR_SIDECAR_SUFFIX,
     OcrLine,
@@ -395,6 +397,12 @@ def test_load_ocr_with_a_reader_reads_one_image_outside_any_workspace(
 
     load_ocr(device="cpu", reader="v7")
     assert given["reader"][-1] == ("cpu", 32, "v7")
+
+    # The reader's floors go through to the engine as built, not patched after.
+    floored = load_ocr(reader=True, skip_en=False, min_det=0.25)
+    assert floored.skip_en is False and floored.min_det == 0.25
+    with pytest.raises(TypeError, match="without a reader"):
+        load_ocr(skip_en=False)
 
 
 def test_the_ocr_request_declares_the_device_flag_like_every_stage():

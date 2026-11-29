@@ -57,8 +57,10 @@ caption writes through `_caption_io.write_caption`, which pushes the replaced te
 `replay.apply_one`, and its report shape is one of `contract.REPLAY_SHAPES` (add one there if
 none fits; the GUI's `proposals.py` reads the same objects).
 
-The CLI in `cli/` is a shell and nothing more: `build_parser()` returns `Request.parser()`,
-`main()` calls `run_<stage>(Request.from_argv(parser, argv))`. Copy `stages/cli/ocr_captions.py`.
+The CLI in `cli/` is a shell and nothing more: `build_parser, main = stage_cli("<id>")`
+(`stages/registry.py`), which reads the request off argv, runs the registry row's runner and
+turns a `FileNotFoundError` into an exit message. Copy `stages/cli/ocr_captions.py`; the
+registry row (§3) has to exist before the shell imports.
 
 ## 3. Registration
 

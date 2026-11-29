@@ -92,7 +92,7 @@ def build_caption_index(
         parsed = pc.parse_caption(content.strip())
         if parsed.has_clauses:
             content = ", ".join(parsed.flat_tags)
-        tags = tr.parse_caption(content, rules)
+        tags = tr.bag_tags(content, rules)
         if not tags:
             continue
         image_path = find_image_for_caption(path)

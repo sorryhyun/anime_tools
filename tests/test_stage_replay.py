@@ -27,9 +27,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from anime_tools.contract import REPLAY_SHAPES
 from anime_tools.stages.autotag import AutotagOptions, run_autotag_captions
-from anime_tools.stages.cli.autotag_captions import REPLAY_SPEC as AUTOTAG_SPEC
-from anime_tools.stages.cli.position_captions import REPLAY_SPEC as POSITION_SPEC
 from anime_tools.stages.position_captions import ImageProposal
 from anime_tools.stages.replay import (
     REPLAY_REPORT_NAME,
@@ -39,6 +38,9 @@ from anime_tools.stages.replay import (
     run_replay,
     validate_report,
 )
+
+AUTOTAG_SPEC = REPLAY_SHAPES["autotag"]
+POSITION_SPEC = REPLAY_SHAPES["position"]
 
 TAGGED = "safe, 1girl, blue hair, smile"
 

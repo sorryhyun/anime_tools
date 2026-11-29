@@ -30,14 +30,13 @@ import argparse
 import logging
 import sys
 
-from anime_tools._device import add_device_arg, resolve_device
+from anime_tools._device import add_device_arg
 from anime_tools._env import resolve_path, setup_logging
 from anime_tools.contract import (
     AUTOTAG_ERROR_PREFIX,
     AUTOTAG_READY,
     AUTOTAG_RESULT_PREFIX,
 )
-from anime_tools.tagger.fetch import ensure_tagger_checkpoint
 from anime_tools.tagger.tagger import DEFAULT_TAGGER_DIR, AnimaTagger
 
 READY = AUTOTAG_READY
@@ -62,16 +61,16 @@ def main() -> None:
 
     from PIL import Image
 
-    ckpt_dir = ensure_tagger_checkpoint(resolve_path(args.tagger_dir))
-    device = resolve_device(args.device)
-    tagger = AnimaTagger(ckpt_dir, device=device)
+    tagger = AnimaTagger.load(args.tagger_dir, device=args.device)
     # Warm the lazily-loaded backbone so READY means "ready to serve".
     try:
         tagger.predict_caption(Image.new("RGB", (64, 64)))
     except Exception:
         logger.exception("autotag warm-up failed (continuing)")
     _emit(READY)
-    logger.info("autotag worker ready (device=%s, ckpt=%s)", device, ckpt_dir)
+    logger.info(
+        "autotag worker ready (device=%s, ckpt=%s)", tagger.device, tagger.ckpt_dir
+    )
 
     # readline() (not `for line in sys.stdin`): iterating read-aheads and blocks
     # until the buffer fills, stalling the interactive protocol.

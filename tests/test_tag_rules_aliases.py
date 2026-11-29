@@ -61,7 +61,7 @@ def test_aliases_run_before_remove_and_dedup():
 
 
 def test_parse_caption_applies_aliases():
-    assert tr.parse_caption("safe, silver hair, torn clothes, torn legwear", RULES) == [
+    assert tr.bag_tags("safe, silver hair, torn clothes, torn legwear", RULES) == [
         "safe",
         "grey hair",
         "torn clothes",

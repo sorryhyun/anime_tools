@@ -4,22 +4,11 @@ the doc (``--help`` prints it)."""
 
 from __future__ import annotations
 
-import argparse
+from anime_tools.stages.registry import stage_cli
 
-from anime_tools.grouping.requests import DEFAULT_EMBEDDER, GroupRequest
+__all__ = ["build_parser", "main"]
 
-__all__ = ["DEFAULT_EMBEDDER", "build_parser", "main"]
-
-
-def build_parser() -> argparse.ArgumentParser:
-    return GroupRequest.parser()
-
-
-def main(argv: list[str] | None = None) -> None:
-    from anime_tools.grouping.groups import run_groups
-
-    run_groups(GroupRequest.from_argv(build_parser(), argv))
-
+build_parser, main = stage_cli("groups")
 
 if __name__ == "__main__":
     main()
