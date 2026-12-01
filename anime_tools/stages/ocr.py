@@ -164,7 +164,10 @@ def _vl_engine(
     print(f"Loading the manga VL reader {req.vl_reader} ({device})...", flush=True)
     with phase("load vl reader"):
         reader = OcrReader.load(
-            device=device, batch_size=req.vl_batch_size, version=req.vl_reader
+            device=device,
+            batch_size=req.vl_batch_size,
+            version=req.vl_reader,
+            fold_hearts=True if req.fold_hearts else None,
         )
     mask_dir = resolve_path(req.mask_dir) if req.mask_dir else None
     if mask_dir is not None and not mask_dir.is_dir():
@@ -227,6 +230,7 @@ def run_ocr(req: OcrRequest):
             "min_chars": req.min_chars,
             "skip_en": bool(req.skip_en),
             "strip_symbols": bool(req.strip_symbols),
+            "fold_hearts": bool(req.fold_hearts),
             "min_det": req.min_det,
             "min_score": req.min_score,
             "min_box_px": req.min_box_px,

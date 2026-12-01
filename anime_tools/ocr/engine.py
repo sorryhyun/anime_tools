@@ -260,6 +260,7 @@ def load_ocr(
     workers: int = 4,
     det_conf: float | None = None,
     det_nest: str = "inner",
+    fold_hearts: bool | None = None,
     **floors,
 ):
     """The AnimeText detector on one device (``None`` = auto), and with
@@ -274,7 +275,9 @@ def load_ocr(
     stage's defaults unless ``floors`` names them (``skip_en=False`` keeps
     ASCII-only lines; any :class:`~anime_tools.ocr.reread.RereadEngine` field —
     ``min_det``, ``min_chars``, ``masks`` + ``resized_dir`` … — goes through as
-    given). ``batch_size`` is the reader's crops per forward.
+    given). ``batch_size`` is the reader's crops per forward; ``fold_hearts`` is
+    :meth:`~anime_tools.ocr.reader.OcrReader.load`'s (``None``: fold only for a
+    reader with no ``♡`` token).
 
     ``det_conf`` / ``det_nest`` are the detector's score floor and nesting
     policy (:mod:`anime_tools.ocr.animetext`); the weights of both models are
@@ -305,5 +308,7 @@ def load_ocr(
     from anime_tools.ocr.reread import reread_engine
 
     version = DEFAULT_VERSION if reader is True else str(reader)
-    vl = OcrReader.load(device=device, batch_size=batch_size, version=version)
+    vl = OcrReader.load(
+        device=device, batch_size=batch_size, version=version, fold_hearts=fold_hearts
+    )
     return reread_engine(engine, vl, **floors)

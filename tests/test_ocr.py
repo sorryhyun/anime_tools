@@ -316,7 +316,7 @@ def test_the_ocr_stage_resolves_one_device_and_gives_it_to_both_models(
         given.append(device)
         return _Engine()
 
-    def fake_reader_load(*, device, batch_size, version):
+    def fake_reader_load(*, device, batch_size, version, fold_hearts=None):
         assert version == "v8"
         given.append(device)
         return _Reader()
@@ -374,7 +374,7 @@ def test_load_ocr_with_a_reader_reads_one_image_outside_any_workspace(
         given["det"].append(device)
         return _Detector()
 
-    def fake_reader_load(*, device, batch_size, version):
+    def fake_reader_load(*, device, batch_size, version, fold_hearts=None):
         given["reader"].append((device, batch_size, version))
         return _Reader()
 

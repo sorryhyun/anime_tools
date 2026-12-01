@@ -141,8 +141,11 @@ middle dot the reader uses for ``…``, or ``…`` / ``‥`` themselves. One
 ellipsis, however it was drawn or decoded."""
 ELLIPSIS = "…"
 HEART_FOLD = str.maketrans({"♥": "♡", "❤": "♡"})
-"""The reader emits ``♥`` and ``♡`` for the same drawn heart (sincos records:
-332 vs 889); a caption says one glyph, and it is the one the artists draw."""
+"""Every heart → ``♡``: what :func:`normalize_read` applies with ``fold_hearts``. A
+reader without a ``♡`` token of its own (v7, v6) writes ``♥`` for an outlined heart
+too, so its reads fold; v8 and v8_preview tell a filled heart (``♥``) from an
+outlined one (``♡``) and keep them apart (:meth:`OcrReader.load`)."""
+_EMOJI_HEART = str.maketrans({"❤": "♥"})
 SHAPE_FOLD = str.maketrans({"◯": "○", "〇": "○", **{c: "×" for c in "☓✕✖╳✗✘"}})
 """A drawn shape is one glyph. The circle: the censor mark (``○○바이러스``, ``オ〇ニー``),
 the bullet ``◯`` and the kanji zero ``〇`` (``二〇三六年``) are the same shape in
@@ -180,9 +183,10 @@ def length_cap(width: int, height: int, *, latin: bool = False) -> int:
     return max(MIN_LENGTH_CAP, round(area / glyph))
 
 
-def normalize_read(text: str) -> str:
-    """The raw decode as a record: NFC-stable glyphs, every heart (``♥``, the
-    emoji ``❤`` + variation selector) folded to ``♡``, every circle (``◯``,
+def normalize_read(text: str, *, fold_hearts: bool = False) -> str:
+    """The raw decode as a record: NFC-stable glyphs, the emoji heart ``❤`` (and its
+    variation selector) as ``♥`` (with ``fold_hearts`` every heart as ``♡``,
+    :data:`HEART_FOLD`), every circle (``◯``,
     ``〇``) to ``○`` and every cross (``☓``, ``✕`` …) to ``×``
     (:data:`SHAPE_FOLD`), every dot run
     (``......``, ``・・・・・・``, ``‥``) to one ``…``, VL's LaTeX wrapping of a
@@ -193,8 +197,11 @@ def normalize_read(text: str) -> str:
 
     The folds are what make a line comparable: the speech clause dedupes on
     exact text (:func:`~anime_tools.captions.ocr_sfx.dedupe_speech`), and
-    ``あ・・・っ♥`` beside ``あ・・・っ♡`` was two lines of the same word."""
-    text = text.replace("\ufe0f", "").translate(HEART_FOLD).translate(SHAPE_FOLD)
+    ``あ・・・っ`` beside ``あ…っ`` was two lines of the same word."""
+    text = text.replace("\ufe0f", "").translate(
+        HEART_FOLD if fold_hearts else _EMOJI_HEART
+    )
+    text = text.translate(SHAPE_FOLD)
     text = _LATEX_RE.sub("", text)
     text = unicodedata.normalize("NFC", text)
     text = _ELLIPSIS_RE.sub(ELLIPSIS, text)
@@ -239,15 +246,17 @@ def fold_drawn_lines(text: str) -> str:
     return _WAVE_RUN_RE.sub("~", text.translate(_WAVE_FOLD))
 
 
-def guard(text: str, width: int, height: int) -> str | None:
+def guard(
+    text: str, width: int, height: int, *, fold_hearts: bool = False
+) -> str | None:
     """The read, or ``None`` when it is not one.
 
     Rejects an empty decode and a read longer than :func:`length_cap` for the
-    crop's shape. Everything that passes is :func:`normalize_read`'s form with
-    its drawn-out lines folded (:func:`fold_drawn_lines`); the length test sees
-    the read before that fold.
+    crop's shape. Everything that passes is :func:`normalize_read`'s form
+    (``fold_hearts`` passed on) with its drawn-out lines folded
+    (:func:`fold_drawn_lines`); the length test sees the read before that fold.
     """
-    read = normalize_read(text)
+    read = normalize_read(text, fold_hearts=fold_hearts)
     if not read:
         return None
     n = sum(1 for ch in read if not ch.isspace())
@@ -446,6 +455,7 @@ class OcrReader:
     attn: str = DEFAULT_ATTN
     stream: str = "bf16"
     merge: bool = True
+    fold_hearts: bool = False
 
     @classmethod
     def load(
@@ -460,6 +470,7 @@ class OcrReader:
         attn: str = DEFAULT_ATTN,
         stream: str = "bf16",
         merge: bool = True,
+        fold_hearts: bool | None = None,
     ) -> OcrReader:
         """Base + tower adapter merged + fine-tuned LM layers, in bf16 on ``device``
         (auto when ``None``).
@@ -478,6 +489,12 @@ class OcrReader:
         ``attn`` is the attention implementation transformers loads the model
         with (``"sdpa"``, ``"flash_attention_2"``, ``"eager"``), kept as
         :attr:`attn`.
+
+        ``fold_hearts`` (kept as :attr:`fold_hearts`): every read's hearts as
+        ``♡`` (:data:`HEART_FOLD`). ``None`` folds only for a reader without a
+        ``♡`` token of its own (v7, v6, a local dir with no ``vocab.safetensors``),
+        which writes ``♥`` for both hearts; v8 and v8_preview keep ``♥`` (filled)
+        and ``♡`` (outlined) apart.
 
         bf16 holds on every device, MPS included — measured 2026-09-09 at 860 ms
         a crop there against a CPU's 4960, same decodes.
@@ -524,7 +541,9 @@ class OcrReader:
             raise RuntimeError(
                 f"{OCR_READER_LM_FILE} carries keys the base has no home for: {unexpected[:5]}"
             )
-        _load_added_tokens(adapter, model, processor.tokenizer)
+        added = _load_added_tokens(adapter, model, processor.tokenizer)
+        if fold_hearts is None:
+            fold_hearts = "♡" not in processor.tokenizer.convert_ids_to_tokens(added)
         if stream != "bf16":
             from anime_tools.ocr._stream import install
 
@@ -544,6 +563,7 @@ class OcrReader:
             attn=attn,
             stream=stream,
             merge=merge,
+            fold_hearts=fold_hearts,
         )
 
     @property
@@ -732,7 +752,9 @@ class OcrReader:
         raws = self.read_raw_scored(crops)
         out: list[tuple[str, float] | None] = []
         for (raw, conf), c in zip(raws, crops, strict=True):
-            text = guard(raw, int(c.shape[1]), int(c.shape[0]))
+            text = guard(
+                raw, int(c.shape[1]), int(c.shape[0]), fold_hearts=self.fold_hearts
+            )
             out.append(None if text is None else (text, conf))
         return out
 

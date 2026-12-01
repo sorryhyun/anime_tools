@@ -913,6 +913,13 @@ class OcrRequest(StageRequest):
         "the text. Dropped by default: a heart is decoration on a line, not "
         "something it says; punctuation (… ! ? ~ ー) always stays",
     )
+    fold_hearts: bool = arg(
+        False,
+        help="Write every heart as ♡. Off by default: v8 and v8_preview read a "
+        "filled heart as ♥ and an outlined one as ♡ and keep them apart; v7 and v6, "
+        "with no ♡ token, write ♥ for both and always fold",
+        group=VL_READER,
+    )
     det_conf: float = arg(
         0.25,
         help="Keep a detected box scored at least this (0-1). The model card's F1 "

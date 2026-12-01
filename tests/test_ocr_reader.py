@@ -70,11 +70,11 @@ def test_the_guard_rejects_empty_and_overlong_reads():
 
 
 def test_the_guard_normalises_what_it_keeps():
-    # Every heart → ♡ (the emoji + variation selector, the solid ♥ the reader
-    # also emits); whitespace runs inside a line → one space; VL's
-    # LaTeX measurement wrapping stripped.
-    assert reader.guard("びく❤️", 40, 120) == "びく♡"
-    assert reader.guard("あ・・・っ♥", 40, 160) == "あ…っ♡"
+    # The emoji heart (+ variation selector) → ♥, the filled heart kept apart
+    # from ♡ (test_hearts_stay_apart_unless_folded); whitespace runs inside a
+    # line → one space; VL's LaTeX measurement wrapping stripped.
+    assert reader.guard("びく❤️", 40, 120) == "びく♥"
+    assert reader.guard("あ・・・っ♥", 40, 160) == "あ…っ♥"
     # A line break is kept as one \n, a blank line dropped, a run of spaces
     # inside a line one space.
     assert reader.guard("ぱんッ\n\nぱんッ", 80, 120) == "ぱんッ\nぱんッ"
@@ -483,3 +483,22 @@ def test_the_stream_attention_casts_only_installed_modules():
 def test_load_refuses_an_unknown_stream(home):
     with pytest.raises(ValueError, match="stream"):
         reader.OcrReader.load(stream="fp16", fetch=False)
+
+
+# ---- hearts ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "kept", "folded"),
+    [
+        ("あっ♥", "あっ♥", "あっ♡"),
+        ("あっ♡", "あっ♡", "あっ♡"),
+        ("あっ❤️", "あっ♥", "あっ♡"),  # the emoji heart and its variation selector
+        ("♥♡", "♥♡", "♡♡"),
+    ],
+)
+def test_hearts_stay_apart_unless_folded(raw, kept, folded):
+    assert reader.normalize_read(raw) == kept
+    assert reader.normalize_read(raw, fold_hearts=True) == folded
+    assert reader.guard(raw, 40, 120) == kept
+    assert reader.guard(raw, 40, 120, fold_hearts=True) == folded
