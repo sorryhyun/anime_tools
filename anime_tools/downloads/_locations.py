@@ -51,9 +51,9 @@ SOFT_PROMPT_URL = (
     f"https://raw.githubusercontent.com/{SOFT_PROMPT_GH_REPO}/main/{SOFT_PROMPT_DIR}"
 )
 
-# PaddleOCR-VL-1.6 — the 0.9 B VLM base the OCR reader is fine-tuned from
-# (Apache-2.0; ERNIE LM + NaViT tower). A flat checkpoint dir, so the remote
-# modeling files ride along with the weights. `anime_tools.ocr.reader` reads it.
+# PaddleOCR-VL-1.6 — the 0.9 B VLM base the opt-in readers (v8 and older) are fine-tuned
+# from (Apache-2.0; ERNIE LM + NaViT tower); the default 1.8-v1-preview carries its own
+# weights. A flat checkpoint dir, so the remote modeling files ride along with the weights. `anime_tools.ocr.reader` reads it.
 VL16_BASE_REPO = "PaddlePaddle/PaddleOCR-VL-1.6"
 VL16_BASE_FILES = (
     "config.json",
@@ -74,7 +74,31 @@ VL16_BASE_FILES = (
 )
 VL16_BASE_DIR = "models/paddleocr_vl_1.6"
 
-# The manga OCR reader, **v8** under the repo's ``v8/`` subfolder: a peft
+# The manga OCR reader **1.8-v1-preview**, the default, under ``v1-preview/`` of its own
+# repo (the first reader on the 1.8 base; v1 is declared after more reads): PaddleOCR-VL-1.8 fine-tuned as v8 was (a LoRA on
+# the vision tower + projector, the ERNIE decoder layers fully trained) and merged into one
+# model dir — the base, the tower LoRA, the decoder layers and the rows of the 740 tokens it
+# adds (``♡``, ``💢`` and the 738 characters the base tokenizer spells in UTF-8 bytes that
+# the training labels hold 20 times or more), with a tokenizer that holds them and a
+# processor whose pixel floor is the 37,632 px it trained at. ``AutoModelForImageTextToText``
+# / ``AutoProcessor`` load it as is; no base row, no peft.
+OCR_READER_18_REPO = "sorryhyun/paddleocr-vl-1.8-manga-ft"
+OCR_READER_18_SUBFOLDER = "v1-preview"
+OCR_READER_18_FILES = (
+    "config.json",
+    "generation_config.json",
+    "model.safetensors",
+    "chat_template.jinja",
+    "processor_config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+)
+OCR_READER_18_DIR = "models/paddleocr_vl_1.8_manga_ft_v1_preview"
+OCR_READER_18_REVISION = "654429c82a620e21df4f7abbfad00b1b5663eb65"
+"""Hub commit of the default reader — **1.8-v1-preview** (``mainsub_1203_1642`` ``ep3``, 3 epochs on
+v8's labels as reviewed by 2026-12-03, on PaddleOCR-VL-1.8, 37,632 px)."""
+
+# The opt-in v8 (the default of 0.18.x), **v8** under the repo's ``v8/`` subfolder: a peft
 # LoRA on the base's vision tower + projector, its fully fine-tuned ERNIE decoder layers,
 # and the embedding / ``lm_head`` rows of two tokens it adds (``♡``, ``💢``), trained on
 # AnimeText detector boxes over Manga109-s (the main text of each box), KO / ZH
@@ -95,7 +119,7 @@ OCR_READER_LEGACY_FILES = (*OCR_READER_ADAPTER_FILES, OCR_READER_LM_FILE)
 OCR_READER_FILES = (*OCR_READER_LEGACY_FILES, OCR_READER_VOCAB_FILE)
 OCR_READER_DIR = "models/paddleocr_vl_1.6_manga_lora"
 OCR_READER_REVISION = "9583e843324714f31aad27d09bc6921ef20cef34"
-"""Hub commit of the reader the package ships — **v8** (``mainsub_1129_0115``: v8_preview's
+"""Hub commit of the opt-in v8, the default of 0.18.x (``mainsub_1129_0115``: v8_preview's
 recipe on the labels reviewed since, plus 3,814 Korean doujin speech lines). ``OCR:`` reads
 the main text of a detector box cut with a 4 px margin; its ``OCR2:`` prompt for the rest of
 the box is not used here. v8_preview ``e018dac5`` in ``v8_preview/`` (``mainsub_1127_2337``,
@@ -164,9 +188,15 @@ def default_vl16_base_dir() -> Path:
     return resolve_path(VL16_BASE_DIR)
 
 
+def default_ocr_reader_18_dir() -> Path:
+    """``<home>/models/paddleocr_vl_1.8_manga_ft_v1_preview`` — the default 1.8-v1-preview reader, one merged
+    model dir (``OcrReader.load()``)."""
+    return resolve_path(OCR_READER_18_DIR)
+
+
 def default_ocr_reader_dir() -> Path:
-    """``<home>/models/paddleocr_vl_1.6_manga_lora`` — adapter + fine-tuned
-    tower, what :class:`anime_tools.ocr.reader.OcrReader` loads."""
+    """``<home>/models/paddleocr_vl_1.6_manga_lora`` — the opt-in v8 reader, adapter +
+    fine-tuned LM layers + added tokens (``OcrReader.load(version="v8")``)."""
     return resolve_path(OCR_READER_DIR)
 
 

@@ -1,24 +1,26 @@
-"""The manga OCR reader: PaddleOCR-VL-1.6 fine-tuned on manga lettering, SFX and speech.
+"""The manga OCR reader: PaddleOCR-VL-1.8 fine-tuned on manga lettering, SFX and speech.
 
 A line recognizer trained on print reads balloon speech and misses the sound
 effects drawn onto the artwork — ``ぱんぱん``, ``びくっ``, ``ばるん`` came back
 as ``はんぱん`` / ``でくv`` / nothing from the CTC stack this package retired.
 :class:`OcrReader` is the reader for those lines and the speech alike: a crop
-in, a string out, no detection. It is the
-PaddleOCR-VL-1.6 base with a LoRA on the vision tower + projector, **fully
-fine-tuned ERNIE decoder layers** and two tokens of its own (``♡``, ``💢``)
-(v8), trained on AnimeText detector boxes over the Manga109-s train
-pages with the box's main text as target (official COO book split), KO / ZH SFX
-crops pseudo-labelled by the stock model and proofread KO speech lines from
-fan-translated pages and doujinshi (on 4 px-margin crops, scored with the
-trainer's current folds: COO test SFX exact 81.9 %, speech 96.2 %, doujin SFX
-402 / 593, KO 33 / 48 and ZH 32 / 50 —
-``sorryhyun/paddleocr-vl-1.6-manga-lora`` ``v8/``, Manga109-s attribution
-on the card). Its crops are detector boxes grown by min(0.12 · long, 0.3 · short, 4 px)
-(:func:`tight_pad_box`); the model's second prompt, ``OCR2:`` for a box's smaller
-text, is not read here. It reads ``♡`` / ``ー`` / small kana natively, vertical or horizontal, so
-it needs no symbol patching, and returns a block's line breaks as ``\\n``
-(v4 and earlier joined the lines with a space).
+in, a string out, no detection.
+
+**1.8-v1-preview (the default)** is PaddleOCR-VL-1.8 with a LoRA on the vision tower + projector,
+**fully fine-tuned ERNIE decoder layers** and 740 tokens of its own (``♡``, ``💢`` and
+the 738 characters the base tokenizer spells in UTF-8 bytes that its labels hold 20
+times or more), shipped merged as one model dir (``sorryhyun/paddleocr-vl-1.8-manga-ft``,
+Manga109-s attribution on the card) whose processor upscales a crop to the 37,632 px it
+trained at, not the base's 112,896. It was trained as v8 was, on AnimeText detector boxes
+over the Manga109-s train pages with the box's main text as target (official COO book
+split), KO / ZH SFX crops pseudo-labelled by the stock model and proofread KO speech
+lines from fan-translated pages and doujinshi. On 4 px-margin crops, scored with the
+trainer's current folds: COO test SFX exact 81.0 %, speech 95.6 %, doujin SFX 420 / 593,
+KO 31 / 48 and ZH 31 / 50, at about twice v8's crops a second. Its crops are detector
+boxes grown by min(0.12 · long, 0.3 · short, 4 px) (:func:`tight_pad_box`); the model's
+second prompt, ``OCR2:`` for a box's smaller text, is not read here. It reads ``♡`` /
+``ー`` / small kana natively, vertical or horizontal, so it needs no symbol patching, and
+returns a block's line breaks as ``\\n`` (v4 and earlier joined the lines with a space).
 
 What it is not: a page reader. Feed it the crops a detector has already
 boxed — the AnimeText text-block detector (:mod:`anime_tools.ocr.animetext`,
@@ -27,7 +29,7 @@ the OCR stage's detector: balloon lines and the SFX on the artwork alike);
 cuts its own (:meth:`OcrReader.read_scored`) cuts them with :meth:`OcrReader.crop` /
 :meth:`OcrReader.crop_rect`, the one spelling of the margin a version was trained on —
 a margin written into a consumer stays the one it had when it was written. Batch by
-area: a 1.9 B-parameter model at ~0.25 s per crop is the run's whole wall.
+area; a batch closes once :data:`FEW_LEFT` rows or fewer are still writing.
 
 To score a known text on a crop rather than read one (teacher forcing),
 :meth:`OcrReader.encode` builds the same processor batch the read does with the text
@@ -39,11 +41,16 @@ Every read passes :func:`guard`: an empty decode and a read longer than
 judged: lettering repeats (``오라`` × 10, ``ぎゃあああ``), and a repetition test
 threw away correct reads. :func:`length_cap` is torch-free.
 
-Weights are two catalog rows (:mod:`anime_tools.downloads`): ``vl16_base``
-(the Apache-2.0 base, 1.9 GB) and ``ocr_reader`` (tower LoRA 143 MB + LM
-layers 510 MB + ``vocab.safetensors``, the embedding and ``lm_head`` rows of the
-added tokens). :meth:`OcrReader.load` fetches what is missing and adds the tokens
-when the adapter dir holds that file.
+Weights are catalog rows (:mod:`anime_tools.downloads`): ``ocr_reader_18_v1_preview`` (the
+merged dir, 1.8 GB) for the default; the opt-in readers below are ``vl16_base`` (the
+Apache-2.0 PaddleOCR-VL-1.6 base, 1.9 GB) and their own row (tower LoRA 143 MB + LM
+layers 510 MB + ``vocab.safetensors`` from v8_preview on, the embedding and
+``lm_head`` rows of the added tokens). :meth:`OcrReader.load` fetches what is missing.
+
+**v8 (opt-in, ``version="v8"``)**: the default of 0.18.x, on PaddleOCR-VL-1.6 with two
+tokens of its own (``♡``, ``💢``), read at the base's 112,896 px floor
+(``sorryhyun/paddleocr-vl-1.6-manga-lora`` ``v8/``). On the same crops: COO SFX 81.9 %,
+speech 96.2 %, doujin SFX 402 / 593, KO 33 and ZH 32 (catalog row ``ocr_reader``).
 
 **v8_preview (opt-in, ``version="v8_preview"``)**: the reader of 0.17.x, the same
 task, crops and added tokens; it keeps a doujin SFX line's trailing heart more often.
@@ -73,6 +80,7 @@ from pathlib import Path
 from typing import Any
 
 from anime_tools.downloads import (
+    OCR_READER_18_FILES,
     OCR_READER_ADAPTER_FILES,
     OCR_READER_LM_FILE,
     OCR_READER_VOCAB_FILE,
@@ -81,16 +89,22 @@ from anime_tools.downloads import (
 PROMPT = "OCR:"
 """The crop task of the base model's chat template; the fine-tune kept it."""
 
-DEFAULT_VERSION = "v8"
+DEFAULT_VERSION = "1.8-v1-preview"
+V8 = "v8"
 V8_PREVIEW = "v8_preview"
 V7 = "v7"
 V6 = "v6"
-READER_VERSIONS = (DEFAULT_VERSION, V8_PREVIEW, V7, V6)
-"""The readers :meth:`OcrReader.load` knows: v8 and the opt-in v8_preview and v7
+READER_VERSIONS = (DEFAULT_VERSION, V8, V8_PREVIEW, V7, V6)
+"""The readers :meth:`OcrReader.load` knows: 1.8-v1-preview and the opt-in v8, v8_preview and v7
 (:func:`tight_pad_box` crops), and the opt-in v6 (:data:`CROP_PAD` crops)."""
+MERGED_VERSIONS = frozenset({DEFAULT_VERSION})
+"""The readers shipped as one model dir (base, tower LoRA, LM layers and added tokens
+merged, the processor at the reader's pixel floor); the rest are a LoRA dir over the
+1.6 base."""
 
 _CATALOG_ROW = {
-    DEFAULT_VERSION: "ocr_reader",
+    DEFAULT_VERSION: "ocr_reader_18_v1_preview",
+    V8: "ocr_reader",
     V8_PREVIEW: "ocr_reader_v8_preview",
     V7: "ocr_reader_v7",
     V6: "ocr_reader_v6",
@@ -121,6 +135,12 @@ page's timetable or profile block to ~160."""
 
 MAX_PIXELS = 1280 * 28 * 28
 """The vision tower's pixel budget per crop (the training and eval setting)."""
+
+FEW_LEFT = 4
+"""A generating batch closes once this many rows or fewer are still writing, and those
+rows are read again together at the end (:meth:`OcrReader.read_raw_scored`): a batch
+otherwise runs to its longest row. On the 5,117 Manga109 test crops at bs 64 it took a
+read from 84.5 to 98.8 crops/s and changed 2 reads."""
 
 MIN_LENGTH_CAP = 12
 MIN_GLYPH_PX = 14
@@ -342,6 +362,25 @@ def _by_area(crops: Sequence) -> list[int]:
 
 
 @cache
+def _few_left_stop() -> type:
+    """The ``generate`` stopping criterion of :data:`FEW_LEFT`: every row stops once at
+    most ``k`` rows have no end token after the ``n`` prompt tokens. Built once, like
+    :func:`_greedy_recorder`."""
+    import torch
+    from transformers import StoppingCriteria
+
+    class _FewLeft(StoppingCriteria):
+        def __init__(self, ends, n: int, k: int) -> None:
+            self.ends, self.n, self.k = ends, n, k
+
+        def __call__(self, input_ids, scores, **kwargs):
+            done = torch.isin(input_ids[:, self.n :], self.ends).any(1)
+            return done | ((~done).sum() <= self.k)
+
+    return _FewLeft
+
+
+@cache
 def _greedy_recorder() -> type:
     """The logits processor that records the greedy maximum per step.
 
@@ -456,6 +495,7 @@ class OcrReader:
     stream: str = "bf16"
     merge: bool = True
     fold_hearts: bool = False
+    few_left: int = FEW_LEFT
 
     @classmethod
     def load(
@@ -471,9 +511,12 @@ class OcrReader:
         stream: str = "bf16",
         merge: bool = True,
         fold_hearts: bool | None = None,
+        min_pixels: int | None = None,
+        few_left: int = FEW_LEFT,
     ) -> OcrReader:
-        """Base + tower adapter merged + fine-tuned LM layers, in bf16 on ``device``
-        (auto when ``None``).
+        """The reader in bf16 on ``device`` (auto when ``None``): for 1.8-v1-preview its one merged
+        model dir as shipped; for the 1.6 readers the base + tower adapter merged +
+        fine-tuned LM layers + added tokens.
 
         ``stream`` (:data:`~anime_tools.ocr._stream.STREAMS`): ``"bf16"`` runs the
         model all-bf16; ``"fp32_lean"`` puts it on the fp32 residual stream v8 was
@@ -485,7 +528,15 @@ class OcrReader:
         ``base_dir`` / ``adapter_dir`` default to the catalog rows and are
         fetched when missing (``fetch=False`` raises :class:`OcrReaderWeightsMissing`
         instead). A dir passed explicitly is used as is. ``version`` picks the
-        reader (:data:`READER_VERSIONS`): its catalog row and its crop margin.
+        reader (:data:`READER_VERSIONS`): its catalog row and its crop margin. For a
+        merged reader (:data:`MERGED_VERSIONS`) ``adapter_dir`` is the model dir,
+        ``base_dir`` is not read, and ``merge`` changes nothing: the tower LoRA is in
+        the weights.
+
+        ``min_pixels`` (kept as :attr:`min_edge`) is the floor a crop is upscaled to;
+        ``None`` takes the processor's, which for 1.8-v1-preview is the 37,632 px it trained at
+        and for the 1.6 readers the base's 112,896. ``few_left`` (kept as
+        :attr:`few_left`, 0 = off): see :data:`FEW_LEFT`.
         ``attn`` is the attention implementation transformers loads the model
         with (``"sdpa"``, ``"flash_attention_2"``, ``"eager"``), kept as
         :attr:`attn`.
@@ -493,14 +544,13 @@ class OcrReader:
         ``fold_hearts`` (kept as :attr:`fold_hearts`): every read's hearts as
         ``♡`` (:data:`HEART_FOLD`). ``None`` folds only for a reader without a
         ``♡`` token of its own (v7, v6, a local dir with no ``vocab.safetensors``),
-        which writes ``♥`` for both hearts; v8 and v8_preview keep ``♥`` (filled)
+        which writes ``♥`` for both hearts; 1.8-v1-preview, v8 and v8_preview keep ``♥`` (filled)
         and ``♡`` (outlined) apart.
 
         bf16 holds on every device, MPS included — measured 2026-09-09 at 860 ms
         a crop there against a CPU's 4960, same decodes.
         """
         from anime_tools._device import resolve_device
-
         from anime_tools.ocr._stream import STREAMS
 
         if version not in READER_VERSIONS:
@@ -510,16 +560,23 @@ class OcrReader:
         if stream not in STREAMS:
             raise ValueError(f"unknown stream {stream!r}; known: {STREAMS}")
         row = _CATALOG_ROW[version]
+        merged = version in MERGED_VERSIONS
         device = resolve_device(device)
-        base = Path(base_dir) if base_dir else _ensure("vl16_base", fetch)
         adapter = Path(adapter_dir) if adapter_dir else _ensure(row, fetch)
-        for name in (*OCR_READER_ADAPTER_FILES, OCR_READER_LM_FILE):
+        need = (
+            OCR_READER_18_FILES
+            if merged
+            else (*OCR_READER_ADAPTER_FILES, OCR_READER_LM_FILE)
+        )
+        for name in need:
             if not (adapter / name).is_file():
                 raise OcrReaderWeightsMissing(adapter, row)
+        if merged:
+            base, merge = adapter, True
+        else:
+            base = Path(base_dir) if base_dir else _ensure("vl16_base", fetch)
 
         import torch
-        from peft import PeftModel
-        from safetensors.torch import load_file
         from transformers import AutoModelForImageTextToText, AutoProcessor
 
         with _without_vl_notices():
@@ -531,25 +588,32 @@ class OcrReader:
                 tie_word_embeddings=False,
             )
             processor = AutoProcessor.from_pretrained(str(base))
-        if merge:
-            model = PeftModel.from_pretrained(model, str(adapter)).merge_and_unload()
-        # The decoder layers are a plain state dict under the base model's key
-        # names; the adapter only ever touched the tower and projector.
-        lm = load_file(str(adapter / OCR_READER_LM_FILE))
-        unexpected = model.load_state_dict(lm, strict=False).unexpected_keys
-        if unexpected:
-            raise RuntimeError(
-                f"{OCR_READER_LM_FILE} carries keys the base has no home for: {unexpected[:5]}"
-            )
-        added = _load_added_tokens(adapter, model, processor.tokenizer)
+        if not merged:
+            from peft import PeftModel
+            from safetensors.torch import load_file
+
+            if merge:
+                model = PeftModel.from_pretrained(model, str(adapter)).merge_and_unload()
+            # The decoder layers are a plain state dict under the base model's key
+            # names; the adapter only ever touched the tower and projector.
+            lm = load_file(str(adapter / OCR_READER_LM_FILE))
+            unexpected = model.load_state_dict(lm, strict=False).unexpected_keys
+            if unexpected:
+                raise RuntimeError(
+                    f"{OCR_READER_LM_FILE} carries keys the base has no home for: "
+                    f"{unexpected[:5]}"
+                )
+            _load_added_tokens(adapter, model, processor.tokenizer)
         if fold_hearts is None:
-            fold_hearts = "♡" not in processor.tokenizer.convert_ids_to_tokens(added)
+            fold_hearts = "♡" not in processor.tokenizer.get_added_vocab()
         if stream != "bf16":
             from anime_tools.ocr._stream import install
 
             # on the base before peft wraps it, as the trainer installs it
             install(model, lean=stream == "fp32_lean")
         if not merge:
+            from peft import PeftModel
+
             # peft's default autocast keeps the adapter's weights in fp32
             model = PeftModel.from_pretrained(model, str(adapter))
         model = model.to(device).eval()
@@ -558,12 +622,13 @@ class OcrReader:
             processor=processor,
             device=device,
             batch_size=batch_size,
-            min_edge=int(processor.image_processor.size["shortest_edge"]),
+            min_edge=int(min_pixels or processor.image_processor.size["shortest_edge"]),
             version=version,
             attn=attn,
             stream=stream,
             merge=merge,
             fold_hearts=fold_hearts,
+            few_left=few_left,
         )
 
     @property
@@ -703,9 +768,17 @@ class OcrReader:
                 out[i] = row[mask].tolist()
         return out
 
-    def read_raw_scored(self, crops: Sequence) -> list[tuple[str, float]]:
+    def read_raw_scored(
+        self, crops: Sequence, *, few_left: int | None = None
+    ) -> list[tuple[str, float]]:
         """Every crop's raw decode with its confidence (BGR ``uint8`` arrays
         in, ``(text, confidence)`` out), in input order. Unguarded — :meth:`read_scored` is the one to call.
+
+        A batch of at least four times ``few_left`` crops (:attr:`few_left` when
+        ``None``, 0 = off) closes once no more than ``few_left`` of its rows are still
+        writing; those rows are read again together at the end, to their end
+        (:data:`FEW_LEFT`). A row read again sits in another batch, so its left padding
+        differs.
 
         The confidence is the mean, over the tokens the reader emitted, of the
         probability it put on each (:func:`token_confidence`): a logits
@@ -714,20 +787,28 @@ class OcrReader:
         ``output_scores`` would keep.
         """
         import torch
-        from transformers import LogitsProcessorList
+        from transformers import LogitsProcessorList, StoppingCriteriaList
 
         if not crops:
             return []
+        k = self.few_left if few_left is None else few_left
         greedy = _greedy_recorder()
         order = _by_area(crops)
         out: list[tuple[str, float]] = [("", 0.0)] * len(crops)
         tok = self.processor.tokenizer
         skip = {tok.eos_token_id, tok.pad_token_id}
+        gen_eos = getattr(self.model.generation_config, "eos_token_id", None)
+        gen_eos = gen_eos if isinstance(gen_eos, list) else [gen_eos]
+        ends = torch.tensor(
+            sorted({tok.eos_token_id, *gen_eos} - {None}), device=self.device
+        )
+        again: list[int] = []
         for s in range(0, len(order), self.batch_size):
             idx = order[s : s + self.batch_size]
             inputs = self.encode([crops[i] for i in idx])
             n = inputs["input_ids"].shape[-1]
             recorder = greedy()
+            early = k > 0 and len(idx) >= 4 * k
             with torch.inference_mode():
                 gen = self.model.generate(
                     **inputs,
@@ -735,15 +816,32 @@ class OcrReader:
                     do_sample=False,
                     use_cache=True,
                     logits_processor=LogitsProcessorList([recorder]),
+                    stopping_criteria=StoppingCriteriaList(
+                        [_few_left_stop()(ends, n, k)] if early else []
+                    ),
                 )
+            new = gen[:, n:]
+            # closed early with no end token; a batch that ran to the cap closed nothing
+            cut = (
+                (~torch.isin(new, ends).any(1)).tolist()
+                if early and new.shape[1] < MAX_NEW_TOKENS
+                else [False] * len(idx)
+            )
             steps = (
                 torch.stack(recorder.probs, 1).cpu().tolist()
                 if recorder.probs
                 else [[] for _ in idx]
             )
-            for i, row, probs in zip(idx, gen, steps, strict=True):
-                ids, conf = token_confidence(row[n:].tolist(), probs, skip)
+            for i, row, probs, c in zip(idx, new, steps, cut, strict=True):
+                if c:
+                    again.append(i)
+                    continue
+                ids, conf = token_confidence(row.tolist(), probs, skip)
                 out[i] = (tok.decode(ids).strip(), conf)
+        if again:
+            rest = self.read_raw_scored([crops[i] for i in again], few_left=0)
+            for i, r in zip(again, rest, strict=True):
+                out[i] = r
         return out
 
     def read_scored(self, crops: Sequence) -> list[tuple[str, float] | None]:
@@ -798,15 +896,18 @@ __all__ = [
     "DEFAULT_ATTN",
     "DEFAULT_VERSION",
     "ELLIPSIS",
+    "FEW_LEFT",
     "HEART_FOLD",
     "IGNORE_INDEX",
     "LATIN_GLYPH_AREA",
     "MAX_NEW_TOKENS",
+    "MERGED_VERSIONS",
     "PROMPT",
     "READER_VERSIONS",
     "SHAPE_FOLD",
     "V6",
     "V7",
+    "V8",
     "V8_PREVIEW",
     "OcrReader",
     "OcrReaderWeightsMissing",

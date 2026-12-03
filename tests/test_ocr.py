@@ -317,7 +317,7 @@ def test_the_ocr_stage_resolves_one_device_and_gives_it_to_both_models(
         return _Engine()
 
     def fake_reader_load(*, device, batch_size, version, fold_hearts=None):
-        assert version == "v8"
+        assert version == "1.8-v1-preview"
         given.append(device)
         return _Reader()
 

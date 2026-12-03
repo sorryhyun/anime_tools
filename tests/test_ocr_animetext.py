@@ -348,12 +348,13 @@ def test_the_row_lands_where_the_loader_looks_and_names_the_stage(home):
     assert row.dest == DL.default_animetext_dir() == home / "models" / "animetext"
     assert row.subfolder == "yolo12l_animetext"
     assert DL.ANIMETEXT_WEIGHTS in row.files and "threshold.json" in row.files
-    # The stage's one detector, so the stage bar warns before a run; the VL
-    # reader's two rows are the stage's too, and all three sit in the ocr pack
-    # beside the opt-in v6 reader.
+    # The stage's one detector, so the stage bar warns before a run; the default VL
+    # reader's row is the stage's too, and both sit in the ocr pack beside the
+    # opt-in 1.6 readers and their base.
     assert row.stages == ("ocr",) and row.pack == "ocr"
     assert {a.id for a in DL.by_pack()["ocr"]} == {
         "animetext_det",
+        "ocr_reader_18_v1_preview",
         "vl16_base",
         "ocr_reader",
         "ocr_reader_v8_preview",
@@ -362,7 +363,13 @@ def test_the_row_lands_where_the_loader_looks_and_names_the_stage(home):
     }
     # an opt-in reader names no stage, so a default run's stage bar does not
     # ask for it
-    opt_in = {"ocr_reader_v8_preview", "ocr_reader_v7", "ocr_reader_v6"}
+    opt_in = {
+        "vl16_base",
+        "ocr_reader",
+        "ocr_reader_v8_preview",
+        "ocr_reader_v7",
+        "ocr_reader_v6",
+    }
     assert all(
         a.stages == (() if a.id in opt_in else ("ocr",)) for a in DL.by_pack()["ocr"]
     )
