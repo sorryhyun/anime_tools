@@ -593,7 +593,9 @@ class OcrReader:
             from safetensors.torch import load_file
 
             if merge:
-                model = PeftModel.from_pretrained(model, str(adapter)).merge_and_unload()
+                model = PeftModel.from_pretrained(
+                    model, str(adapter)
+                ).merge_and_unload()
             # The decoder layers are a plain state dict under the base model's key
             # names; the adapter only ever touched the tower and projector.
             lm = load_file(str(adapter / OCR_READER_LM_FILE))

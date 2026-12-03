@@ -190,7 +190,10 @@ def test_crop_box_returns_the_padded_window_or_none():
 def test_the_reader_rows_land_where_the_loader_looks(home):
     by = DL.by_id()
     assert by["ocr_reader_18_v1_preview"].dest == DL.default_ocr_reader_18_dir()
-    assert by["ocr_reader_18_v1_preview"].dest == home / "models" / "paddleocr_vl_1.8_manga_ft_v1_preview"
+    assert (
+        by["ocr_reader_18_v1_preview"].dest
+        == home / "models" / "paddleocr_vl_1.8_manga_ft_v1_preview"
+    )
     assert by["ocr_reader_18_v1_preview"].files == DL.OCR_READER_18_FILES
     row = by["ocr_reader_18_v1_preview"]
     assert row.subfolder == "v1-preview" and row.revision
@@ -220,7 +223,9 @@ def test_the_reader_rows_land_where_the_loader_looks(home):
 
 
 def test_load_without_weights_names_the_row(home):
-    with pytest.raises(reader.OcrReaderWeightsMissing, match="ocr_reader_18_v1_preview"):
+    with pytest.raises(
+        reader.OcrReaderWeightsMissing, match="ocr_reader_18_v1_preview"
+    ):
         reader.OcrReader.load(fetch=False)
     # a 1.6 reader names its base first
     with pytest.raises(reader.OcrReaderWeightsMissing, match="ocr_reader"):
