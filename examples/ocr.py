@@ -16,8 +16,9 @@ re-encode afterwards.
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
+
+from anime_tools.paths import home
 
 
 def main() -> None:
@@ -29,9 +30,11 @@ def main() -> None:
     p.add_argument("--apply", action="store_true")
     p.add_argument("--keep_en", action="store_true", help="keep ASCII-only lines too")
     args = p.parse_args()
-    if args.home:
-        os.environ["ANIME_TOOLS_HOME"] = str(Path(args.home).expanduser().resolve())
+    with home(args.home):
+        _run(args)
 
+
+def _run(args: argparse.Namespace) -> None:
     if args.image:
         # --- one image, straight through -----------------------------------
         # reader=True puts the default VL reader (1.8-v1-preview) behind the detector; a

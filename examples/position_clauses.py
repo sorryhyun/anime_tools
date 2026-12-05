@@ -21,8 +21,8 @@ from __future__ import annotations
 import argparse
 import json
 from dataclasses import replace
-from pathlib import Path
 
+from anime_tools.paths import home
 from anime_tools.stages import (
     AuditRequest,
     DetectionRequest,
@@ -46,11 +46,11 @@ def main() -> None:
         "--dry", action="store_true", help="only print the requests; run nothing"
     )
     args = p.parse_args()
-    if args.home:
-        import os
+    with home(args.home):
+        _run(args)
 
-        os.environ["ANIME_TOOLS_HOME"] = str(Path(args.home).expanduser().resolve())
 
+def _run(args: argparse.Namespace) -> None:
     # --- the detector both stages share --------------------------------------
     detection = DetectionRequest(
         score_threshold=0.5,

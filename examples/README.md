@@ -46,7 +46,7 @@ AutotagRequest.from_argv(
   request replays a dry run's proposals without loading a model and skips any caption that changed
   since; autotag has no replay — its pass is one forward per image, so re-run it.
 - Paths are relative to the curation home (`ANIME_TOOLS_HOME` → `ANIMA_HOME` → the current
-  directory). Stages read `workspace/resized/` and write under `workspace/`; only Export writes
+  directory); each script runs its stages inside `with anime_tools.paths.home(--home):`. Stages read `workspace/resized/` and write under `workspace/`; only Export writes
   outside it. A write to a caption pushes the replaced text onto `{stem}.history.txt`.
 - After any apply that changes captions, re-encode the text embeddings in the trainer
   (`make preprocess-te`).

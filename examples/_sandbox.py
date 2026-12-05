@@ -2,8 +2,8 @@
 
 Every stage resolves its bare-relative paths (the ``src`` root, ``workspace/…``)
 against the curation home — ``ANIME_TOOLS_HOME``, else ``ANIMA_HOME``, else the
-current directory — so an example can point the whole package at a temp
-directory by setting one variable before it builds a request.
+current directory — so an example points the whole package at a temp directory
+with ``anime_tools.paths.home(dir)`` around the stages it runs.
 
 Nothing here is part of the package: ``make_sandbox`` draws two synthetic images
 with hand-written captions so the resize → correct → export chain has something
@@ -13,7 +13,6 @@ it on your own tree instead.
 
 from __future__ import annotations
 
-import os
 import tempfile
 from pathlib import Path
 
@@ -32,8 +31,8 @@ CAPTIONS = {
 
 
 def make_sandbox(root: Path | None = None) -> Path:
-    """Build the ``src`` root under ``root`` with three captioned images and
-    make ``root`` the curation home. Returns ``root``."""
+    """Build the ``src`` root under ``root`` with three captioned images.
+    Returns ``root``; making it the home is the caller's ``paths.home``."""
     from PIL import Image, ImageDraw
 
     root = Path(root) if root else Path(tempfile.mkdtemp(prefix="anime_tools_example_"))
@@ -50,13 +49,11 @@ def make_sandbox(root: Path | None = None) -> Path:
         )
         img.save(png)
         png.with_suffix(".txt").write_text(caption + "\n", encoding="utf-8")
-    os.environ["ANIME_TOOLS_HOME"] = str(root)
     return root
 
 
 def home_from_args(home: str | None) -> Path:
-    """``--home`` if given (made the curation home), else a fresh sandbox."""
+    """``--home`` if given, else a fresh sandbox: the directory to make the home."""
     if home:
-        os.environ["ANIME_TOOLS_HOME"] = str(Path(home).expanduser().resolve())
-        return Path(os.environ["ANIME_TOOLS_HOME"])
+        return Path(home).expanduser().resolve()
     return make_sandbox()

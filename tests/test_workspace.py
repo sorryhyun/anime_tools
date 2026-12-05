@@ -7,6 +7,8 @@ if run bare lands in the workspace, and the GUI's roots agree with the CLIs.
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from anime_tools import workspace as WS
@@ -222,3 +224,25 @@ def test_a_model_stage_fails_its_preflight_before_loading_a_model(
     )
     with pytest.raises(FileNotFoundError, match="resized dir not found"):
         run(req)
+
+
+def test_paths_home_sets_the_home_for_the_block_and_restores_it(monkeypatch, tmp_path):
+    """``paths.home(dir)`` is what an example wraps its stages in: inside, every
+    relative path anchors under ``dir``; after, the previous home is back —
+    a set variable restored, an unset one removed again, even on an exception."""
+    from anime_tools import paths
+
+    outer, inner = tmp_path / "outer", tmp_path / "inner"
+    monkeypatch.setenv("ANIME_TOOLS_HOME", str(outer))
+    with paths.home(inner) as h:
+        assert h == inner.resolve() == paths.curation_home()
+        assert paths.resolve_path("workspace") == inner.resolve() / "workspace"
+    assert paths.curation_home() == outer.resolve()
+
+    with paths.home(None) as h:  # an optional --home that was not given
+        assert h == outer.resolve()
+
+    monkeypatch.delenv("ANIME_TOOLS_HOME")
+    with pytest.raises(RuntimeError), paths.home(inner):
+        raise RuntimeError
+    assert "ANIME_TOOLS_HOME" not in os.environ

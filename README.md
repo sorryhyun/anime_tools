@@ -138,7 +138,9 @@ on disk —
 weights on first use and picks the device (`cuda` → `mps` → `cpu`) unless told one.
 `anime_tools.paths` is the torch-free home of the path and device answers the stages give:
 `curation_home`, `resolve_path`, `workspace_dir`, `models_dir`, `resolve_device`, `walk_images`,
-and the `{stem}_mask.png` layout (`mask_path_for`, `find_mask`, `iter_masks`).
+and the `{stem}_mask.png` layout (`mask_path_for`, `find_mask`, `iter_masks`). `with
+paths.home(dir):` makes a directory the curation home for the block and puts the old one back
+after it.
 
 [`examples/`](examples/) is one runnable script per feature, API beside CLI, with the GUI panel that
 runs the same thing named.

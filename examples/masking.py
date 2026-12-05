@@ -20,8 +20,9 @@ pack).
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
+
+from anime_tools.paths import home
 
 
 def main() -> None:
@@ -33,9 +34,11 @@ def main() -> None:
         "--image", help="ground one image directly instead of building the stage"
     )
     args = p.parse_args()
-    if args.home:
-        os.environ["ANIME_TOOLS_HOME"] = str(Path(args.home).expanduser().resolve())
+    with home(args.home):
+        _run(args)
 
+
+def _run(args: argparse.Namespace) -> None:
     if args.image:
         # --- one image, no workspace ------------------------------------------
         # The library call under every SAM3 pass: the image is encoded once for

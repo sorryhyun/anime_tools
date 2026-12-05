@@ -15,8 +15,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-from pathlib import Path
+
+from anime_tools.paths import home
 
 
 def main() -> None:
@@ -26,9 +26,11 @@ def main() -> None:
     p.add_argument("--match-frac-min", type=float, default=None)
     p.add_argument("--dry", action="store_true", help="print the request; run nothing")
     args = p.parse_args()
-    if args.home:
-        os.environ["ANIME_TOOLS_HOME"] = str(Path(args.home).expanduser().resolve())
+    with home(args.home):
+        _run(args)
 
+
+def _run(args: argparse.Namespace) -> None:
     from anime_tools.grouping import GroupRequest
 
     kw = {}

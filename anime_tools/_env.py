@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from anime_tools import workspace as WS
@@ -21,6 +23,31 @@ def curation_home() -> Path:
         if override:
             return Path(override).expanduser().resolve()
     return Path.cwd()
+
+
+@contextmanager
+def home(path=None) -> Iterator[Path]:
+    """Make ``path`` the curation home inside the block; yields the home.
+
+    Sets ``ANIME_TOOLS_HOME`` and puts back what was there (or nothing) on the
+    way out, exception or not. ``None`` changes nothing and yields the home as
+    it stands, so ``with home(args.home):`` serves an optional ``--home``.
+    It is the variable every path resolves through, so it is process-wide: two
+    threads in two homes at once is not something this can do.
+    """
+    if path is None:
+        yield curation_home()
+        return
+    key = "ANIME_TOOLS_HOME"
+    before = os.environ.get(key)
+    os.environ[key] = str(Path(path).expanduser().resolve())
+    try:
+        yield curation_home()
+    finally:
+        if before is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = before
 
 
 def resolve_path(path) -> Path:

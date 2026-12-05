@@ -27,9 +27,11 @@ import argparse
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 from _sandbox import home_from_args
 
+from anime_tools import paths
 from anime_tools import workspace as WS
 
 
@@ -38,11 +40,15 @@ def main() -> None:
     p.add_argument("--home", help="curation home (default: a fresh sandbox)")
     p.add_argument("--autotag", action="store_true", help="also run the tagger stage")
     args = p.parse_args()
-    home = home_from_args(args.home)
+    # Every run_* resolves its relative paths against the home at call time,
+    # so the stages run inside the block that makes it the home.
+    with paths.home(home_from_args(args.home)) as home:
+        _run(args, home)
+
+
+def _run(args: argparse.Namespace, home: Path) -> None:
     print(f"curation home: {home}\n")
 
-    # Imports after the home is set only for tidiness: requests hold relative
-    # paths and every run_* resolves them against the home at call time.
     from anime_tools.stages import (
         AutotagRequest,
         CorrectRequest,
@@ -128,7 +134,7 @@ def main() -> None:
     # And back: a CLI argv is the request it names, validation included.
     print(
         "\nfrom_argv:",
-        ExportRequest.from_argv(argv=["--apply", "--path_pattern", "char_a/*"]),
+        ExportRequest.from_argv(argv=["--apply", "--caption_format", "layout_json"]),
     )
     print(f"\nreports: {home / 'workspace/captions'}")
 
