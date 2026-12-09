@@ -4,7 +4,7 @@ One image in, its text out::
 
     from anime_tools.ocr import load_ocr
 
-    engine = load_ocr(reader=True)  # detector + the default reader (1.8-v1-preview)
+    engine = load_ocr(reader=True)  # detector + the default reader (1.8-v1)
     for line in engine.read(Path("page.png")):
         print(line.box, line.text)
 

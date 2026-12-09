@@ -268,7 +268,7 @@ def load_ocr(
 
     ``reader=False`` answers the detect-only :class:`OcrEngine`: every box as an
     empty line. ``reader=True`` loads the default reader
-    (:data:`~anime_tools.ocr.reader.DEFAULT_VERSION`, 1.8-v1-preview) and a version string
+    (:data:`~anime_tools.ocr.reader.DEFAULT_VERSION`, 1.8-v1) and a version string
     (:data:`~anime_tools.ocr.reader.READER_VERSIONS`) picks one; the answer is
     then a :class:`~anime_tools.ocr.reread.RereadEngine` whose ``read(path)``
     gives the lines with their text, for any image on disk. Its floors are the

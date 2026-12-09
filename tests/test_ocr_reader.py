@@ -69,6 +69,20 @@ def test_the_guard_rejects_empty_and_overlong_reads():
     assert reader.guard("Yesterday's video was amazing.", 60, 64) is not None
 
 
+def test_the_guard_drops_ruby_unless_asked():
+    read = "本当<rt>ほんとう</rt>に\n大丈夫<rt>だいじょうぶ</rt>?"
+    assert reader.strip_rt(read) == "本当に\n大丈夫?"
+    assert reader.strip_rt("帰<rt>かえ") == "帰かえ"  # a tag a cut-off decode left open
+    assert reader.guard(read, 60, 120) == "本当に\n大丈夫?"
+    assert reader.guard(read, 60, 120, ruby=True) == read
+    # only a reading: nothing to keep
+    assert reader.guard("<rt>ほんとう</rt>", 60, 60) is None
+    # the markup is left out of the length test: 7 glyphs on a 12 cap
+    assert (
+        reader.guard("大丈夫<rt>だいじょうぶ</rt>です", 20, 20, ruby=True) is not None
+    )
+
+
 def test_the_guard_normalises_what_it_keeps():
     # The emoji heart (+ variation selector) → ♥, the filled heart kept apart
     # from ♡ (test_hearts_stay_apart_unless_folded); whitespace runs inside a
@@ -189,14 +203,18 @@ def test_crop_box_returns_the_padded_window_or_none():
 
 def test_the_reader_rows_land_where_the_loader_looks(home):
     by = DL.by_id()
-    assert by["ocr_reader_18_v1_preview"].dest == DL.default_ocr_reader_18_dir()
+    assert by["ocr_reader_18_v1"].dest == DL.default_ocr_reader_18_dir()
     assert (
-        by["ocr_reader_18_v1_preview"].dest
-        == home / "models" / "paddleocr_vl_1.8_manga_ft_v1_preview"
+        by["ocr_reader_18_v1"].dest == home / "models" / "paddleocr_vl_1.8_manga_ft_v1"
     )
-    assert by["ocr_reader_18_v1_preview"].files == DL.OCR_READER_18_FILES
-    row = by["ocr_reader_18_v1_preview"]
-    assert row.subfolder == "v1-preview" and row.revision
+    assert by["ocr_reader_18_v1"].files == DL.OCR_READER_18_FILES
+    row = by["ocr_reader_18_v1"]
+    assert row.subfolder == "v1" and row.revision
+    pre = by["ocr_reader_18_v1_preview"]
+    assert pre.dest == DL.default_ocr_reader_18_v1_preview_dir()
+    assert pre.dest == home / "models" / "paddleocr_vl_1.8_manga_ft_v1_preview"
+    assert pre.subfolder == "v1-preview" and pre.revision != row.revision
+    assert pre.files == DL.OCR_READER_18_FILES and pre.stages == ()
     assert "model.safetensors" in DL.OCR_READER_18_FILES
     assert by["vl16_base"].dest == DL.default_vl16_base_dir()
     assert by["ocr_reader"].dest == DL.default_ocr_reader_dir()
@@ -214,18 +232,16 @@ def test_the_reader_rows_land_where_the_loader_looks(home):
     }
     assert "model.safetensors" in DL.VL16_BASE_FILES
     # The OCR stage reads every box with the default (2026-09-07, no other reader),
-    # so the stage bar warns for its row before a run; 1.8-v1-preview is one merged dir, so the
+    # so the stage bar warns for its row before a run; 1.8-v1 is one merged dir, so the
     # 1.6 base is only the opt-in readers'. All sit in the ocr pack.
-    assert by["ocr_reader_18_v1_preview"].stages == ("ocr",)
+    assert by["ocr_reader_18_v1"].stages == ("ocr",)
     assert by["vl16_base"].stages == () and by["ocr_reader"].stages == ()
     assert by["vl16_base"].pack == by["ocr_reader"].pack == "ocr"
-    assert by["ocr_reader_18_v1_preview"].pack == "ocr"
+    assert by["ocr_reader_18_v1"].pack == by["ocr_reader_18_v1_preview"].pack == "ocr"
 
 
 def test_load_without_weights_names_the_row(home):
-    with pytest.raises(
-        reader.OcrReaderWeightsMissing, match="ocr_reader_18_v1_preview"
-    ):
+    with pytest.raises(reader.OcrReaderWeightsMissing, match=r"ocr_reader_18_v1\b"):
         reader.OcrReader.load(fetch=False)
     # a 1.6 reader names its base first
     with pytest.raises(reader.OcrReaderWeightsMissing, match="ocr_reader"):
@@ -288,10 +304,17 @@ def test_the_opt_in_rows_install_beside_the_default(home):
         assert row.subfolder == name and row.revision
         assert row.revision != by["ocr_reader"].revision
         assert row.files == files and row.pack == "ocr"
-    assert reader.READER_VERSIONS == ("1.8-v1-preview", "v8", "v8_preview", "v7", "v6")
-    assert reader.DEFAULT_VERSION == "1.8-v1-preview"
-    assert reader.MERGED_VERSIONS == {"1.8-v1-preview"}
-    assert by["ocr_reader_18_v1_preview"].dest != by["ocr_reader"].dest
+    assert reader.READER_VERSIONS == (
+        "1.8-v1",
+        "1.8-v1-preview",
+        "v8",
+        "v8_preview",
+        "v7",
+        "v6",
+    )
+    assert reader.DEFAULT_VERSION == "1.8-v1"
+    assert reader.MERGED_VERSIONS == {"1.8-v1", "1.8-v1-preview"}
+    assert by["ocr_reader_18_v1"].dest != by["ocr_reader"].dest
     with pytest.raises(ValueError, match="unknown reader version"):
         reader.OcrReader.load(fetch=False, version="v10")
 

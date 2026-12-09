@@ -37,7 +37,7 @@ def main() -> None:
 def _run(args: argparse.Namespace) -> None:
     if args.image:
         # --- one image, straight through -----------------------------------
-        # reader=True puts the default VL reader (1.8-v1-preview) behind the detector; a
+        # reader=True puts the default VL reader (1.8-v1) behind the detector; a
         # version string ("v7", …) picks another, and reader=False is boxes
         # only. The floors are plain fields on the engine.
         from anime_tools.ocr import load_ocr

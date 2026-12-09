@@ -915,7 +915,7 @@ class OcrRequest(StageRequest):
     )
     fold_hearts: bool = arg(
         False,
-        help="Write every heart as ♡. Off by default: 1.8-v1-preview, v8 and v8_preview read a "
+        help="Write every heart as ♡. Off by default: the 1.8 readers, v8 and v8_preview read a "
         "filled heart as ♥ and an outlined one as ♡ and keep them apart; v7 and v6, "
         "with no ♡ token, write ♥ for both and always fold",
         group=VL_READER,
@@ -949,8 +949,9 @@ class OcrRequest(StageRequest):
     vl_reader: str = arg(
         OCR_READER_DEFAULT,
         choices=OCR_READER_VERSIONS,
-        help="Which manga VL reader: 1.8-v1-preview (PaddleOCR-VL-1.8, detector boxes on 4 "
-        "px-margin crops), the opt-in v8 (the same crops on PaddleOCR-VL-1.6; the reader "
+        help="Which manga VL reader: 1.8-v1 (PaddleOCR-VL-1.8, detector boxes on 4 "
+        "px-margin crops; its furigana markup is dropped from the text), the opt-in "
+        "1.8-v1-preview (the reader of 0.19.x), v8 (the same crops on PaddleOCR-VL-1.6; the reader "
         "of 0.18.x), v8_preview (the reader of 0.17.x, keeps more trailing hearts on "
         "doujin SFX), v7 (the reader of 0.14.0 to 0.16.x) or v6 (a 0.12 margin; the "
         "reader before 0.14.0). An opt-in reader is 0.65 GB more plus the 1.9 GB "

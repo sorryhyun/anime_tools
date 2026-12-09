@@ -6,17 +6,25 @@ as ``はんぱん`` / ``でくv`` / nothing from the CTC stack this package reti
 :class:`OcrReader` is the reader for those lines and the speech alike: a crop
 in, a string out, no detection.
 
-**1.8-v1-preview (the default)** is PaddleOCR-VL-1.8 with a LoRA on the vision tower + projector,
-**fully fine-tuned ERNIE decoder layers** and 740 tokens of its own (``♡``, ``💢`` and
-the 738 characters the base tokenizer spells in UTF-8 bytes that its labels hold 20
-times or more), shipped merged as one model dir (``sorryhyun/paddleocr-vl-1.8-manga-ft``,
-Manga109-s attribution on the card) whose processor upscales a crop to the 37,632 px it
-trained at, not the base's 112,896. It was trained as v8 was, on AnimeText detector boxes
-over the Manga109-s train pages with the box's main text as target (official COO book
-split), KO / ZH SFX crops pseudo-labelled by the stock model and proofread KO speech
-lines from fan-translated pages and doujinshi. On 4 px-margin crops, scored with the
-trainer's current folds: COO test SFX exact 81.0 %, speech 95.6 %, doujin SFX 420 / 593,
-KO 31 / 48 and ZH 31 / 50, at about twice v8's crops a second. Its crops are detector
+**1.8-v1 (the default)** is PaddleOCR-VL-1.8 with a LoRA on the vision tower + projector,
+**fully fine-tuned ERNIE decoder layers** and 741 tokens of its own (``<rt>`` / ``</rt>``,
+``♡``, ``💢`` and the 737 characters the base tokenizer spells in UTF-8 bytes that its
+labels hold 20 times or more), shipped merged as one model dir
+(``sorryhyun/paddleocr-vl-1.8-manga-ft`` ``v1/``, Manga109-s attribution on the card) whose
+processor upscales a crop to the 28,224 px it trained at, a quarter of the base's 112,896.
+It was trained as v8 was, on AnimeText detector boxes over the Manga109-s train pages with
+the box's main text as target (official COO book split), KO / ZH SFX crops
+pseudo-labelled by the stock model and proofread KO speech lines from fan-translated
+pages and doujinshi, and writes a printed furigana reading as ``<rt>…</rt>`` right after
+its kanji (``本当<rt>ほんとう</rt>に``). A read drops that markup unless the reader is
+loaded with ``ruby=True`` (:func:`strip_rt`). On 4 px-margin crops, scored with the
+trainer's current folds (markup stripped): COO test SFX exact 82.3 %, speech 95.5 %,
+doujin SFX 405 / 593, KO 32 / 48 and ZH 36 / 50, at about twice v8's crops a second.
+
+**1.8-v1-preview (opt-in, ``version="1.8-v1-preview"``)**: the default of 0.19.x, the
+first 1.8 reader: 740 added tokens, no ruby (it reads past furigana), a 37,632 px floor.
+On the same crops: COO SFX 81.0 %, speech 95.6 %, doujin SFX 420 / 593, KO 31 and ZH 31
+(catalog row ``ocr_reader_18_v1_preview``). Its crops are detector
 boxes grown by min(0.12 · long, 0.3 · short, 4 px) (:func:`tight_pad_box`); the model's
 second prompt, ``OCR2:`` for a box's smaller text, is not read here. It reads ``♡`` /
 ``ー`` / small kana natively, vertical or horizontal, so it needs no symbol patching, and
@@ -41,7 +49,7 @@ Every read passes :func:`guard`: an empty decode and a read longer than
 judged: lettering repeats (``오라`` × 10, ``ぎゃあああ``), and a repetition test
 threw away correct reads. :func:`length_cap` is torch-free.
 
-Weights are catalog rows (:mod:`anime_tools.downloads`): ``ocr_reader_18_v1_preview`` (the
+Weights are catalog rows (:mod:`anime_tools.downloads`): ``ocr_reader_18_v1`` (the
 merged dir, 1.8 GB) for the default; the opt-in readers below are ``vl16_base`` (the
 Apache-2.0 PaddleOCR-VL-1.6 base, 1.9 GB) and their own row (tower LoRA 143 MB + LM
 layers 510 MB + ``vocab.safetensors`` from v8_preview on, the embedding and
@@ -89,21 +97,23 @@ from anime_tools.downloads import (
 PROMPT = "OCR:"
 """The crop task of the base model's chat template; the fine-tune kept it."""
 
-DEFAULT_VERSION = "1.8-v1-preview"
+DEFAULT_VERSION = "1.8-v1"
+V18_PREVIEW = "1.8-v1-preview"
 V8 = "v8"
 V8_PREVIEW = "v8_preview"
 V7 = "v7"
 V6 = "v6"
-READER_VERSIONS = (DEFAULT_VERSION, V8, V8_PREVIEW, V7, V6)
-"""The readers :meth:`OcrReader.load` knows: 1.8-v1-preview and the opt-in v8, v8_preview and v7
-(:func:`tight_pad_box` crops), and the opt-in v6 (:data:`CROP_PAD` crops)."""
-MERGED_VERSIONS = frozenset({DEFAULT_VERSION})
+READER_VERSIONS = (DEFAULT_VERSION, V18_PREVIEW, V8, V8_PREVIEW, V7, V6)
+"""The readers :meth:`OcrReader.load` knows: 1.8-v1 and the opt-in 1.8-v1-preview, v8,
+v8_preview and v7 (:func:`tight_pad_box` crops), and the opt-in v6 (:data:`CROP_PAD` crops)."""
+MERGED_VERSIONS = frozenset({DEFAULT_VERSION, V18_PREVIEW})
 """The readers shipped as one model dir (base, tower LoRA, LM layers and added tokens
 merged, the processor at the reader's pixel floor); the rest are a LoRA dir over the
 1.6 base."""
 
 _CATALOG_ROW = {
-    DEFAULT_VERSION: "ocr_reader_18_v1_preview",
+    DEFAULT_VERSION: "ocr_reader_18_v1",
+    V18_PREVIEW: "ocr_reader_18_v1_preview",
     V8: "ocr_reader",
     V8_PREVIEW: "ocr_reader_v8_preview",
     V7: "ocr_reader_v7",
@@ -153,6 +163,17 @@ LATIN_GLYPH_AREA = MIN_GLYPH_PX * MIN_GLYPH_PX // 2
 at the CJK area overran the cap on plain balloons (``Yesterday's video was
 amazing.``, 27 letters on a 15-glyph crop — 37 of the 84 English reads the
 guard dropped on 150 hitocrawl ``en`` pages, 2026-10-29)."""
+
+_RT_RE = re.compile(r"<rt>.*?</rt>", re.DOTALL)
+_RT_TAG_RE = re.compile(r"</?rt>")
+
+
+def strip_rt(text: str) -> str:
+    """The read without its ruby: every ``<rt>…</rt>`` (a furigana reading the 1.8-v1
+    reader writes after its kanji) removed with its reading, and a tag left unpaired by a
+    cut-off decode dropped."""
+    return _RT_TAG_RE.sub("", _RT_RE.sub("", text))
+
 
 _LATEX_RE = re.compile(r"\\[(),]|\\\s")
 _ELLIPSIS_RE = re.compile(r"[.．・…‥]{2,}")
@@ -267,7 +288,12 @@ def fold_drawn_lines(text: str) -> str:
 
 
 def guard(
-    text: str, width: int, height: int, *, fold_hearts: bool = False
+    text: str,
+    width: int,
+    height: int,
+    *,
+    fold_hearts: bool = False,
+    ruby: bool = False,
 ) -> str | None:
     """The read, or ``None`` when it is not one.
 
@@ -275,11 +301,13 @@ def guard(
     crop's shape. Everything that passes is :func:`normalize_read`'s form
     (``fold_hearts`` passed on) with its drawn-out lines folded
     (:func:`fold_drawn_lines`); the length test sees the read before that fold.
+    The ruby markup (:func:`strip_rt`) is dropped first unless ``ruby``; kept, it is
+    left out of the length test.
     """
-    read = normalize_read(text, fold_hearts=fold_hearts)
-    if not read:
+    read = normalize_read(text if ruby else strip_rt(text), fold_hearts=fold_hearts)
+    if not strip_rt(read).strip():
         return None
-    n = sum(1 for ch in read if not ch.isspace())
+    n = sum(1 for ch in strip_rt(read) if not ch.isspace())
     if n > length_cap(width, height, latin=is_latin(read)):
         return None
     return fold_drawn_lines(read)
@@ -496,6 +524,7 @@ class OcrReader:
     merge: bool = True
     fold_hearts: bool = False
     few_left: int = FEW_LEFT
+    ruby: bool = False
 
     @classmethod
     def load(
@@ -513,8 +542,9 @@ class OcrReader:
         fold_hearts: bool | None = None,
         min_pixels: int | None = None,
         few_left: int = FEW_LEFT,
+        ruby: bool = False,
     ) -> OcrReader:
-        """The reader in bf16 on ``device`` (auto when ``None``): for 1.8-v1-preview its one merged
+        """The reader in bf16 on ``device`` (auto when ``None``): for a 1.8 reader its one merged
         model dir as shipped; for the 1.6 readers the base + tower adapter merged +
         fine-tuned LM layers + added tokens.
 
@@ -534,8 +564,8 @@ class OcrReader:
         the weights.
 
         ``min_pixels`` (kept as :attr:`min_edge`) is the floor a crop is upscaled to;
-        ``None`` takes the processor's, which for 1.8-v1-preview is the 37,632 px it trained at
-        and for the 1.6 readers the base's 112,896. ``few_left`` (kept as
+        ``None`` takes the processor's, which for 1.8-v1 is the 28,224 px it trained at (1.8-v1-preview:
+        37,632) and for the 1.6 readers the base's 112,896. ``few_left`` (kept as
         :attr:`few_left`, 0 = off): see :data:`FEW_LEFT`.
         ``attn`` is the attention implementation transformers loads the model
         with (``"sdpa"``, ``"flash_attention_2"``, ``"eager"``), kept as
@@ -544,8 +574,11 @@ class OcrReader:
         ``fold_hearts`` (kept as :attr:`fold_hearts`): every read's hearts as
         ``♡`` (:data:`HEART_FOLD`). ``None`` folds only for a reader without a
         ``♡`` token of its own (v7, v6, a local dir with no ``vocab.safetensors``),
-        which writes ``♥`` for both hearts; 1.8-v1-preview, v8 and v8_preview keep ``♥`` (filled)
+        which writes ``♥`` for both hearts; the 1.8 readers, v8 and v8_preview keep ``♥`` (filled)
         and ``♡`` (outlined) apart.
+
+        ``ruby`` (kept as :attr:`ruby`): keep the ``<rt>…</rt>`` furigana markup 1.8-v1
+        writes in a read; off, reads come without it (:func:`strip_rt`).
 
         bf16 holds on every device, MPS included — measured 2026-09-09 at 860 ms
         a crop there against a CPU's 4960, same decodes.
@@ -631,6 +664,7 @@ class OcrReader:
             merge=merge,
             fold_hearts=fold_hearts,
             few_left=few_left,
+            ruby=ruby,
         )
 
     @property
@@ -853,7 +887,11 @@ class OcrReader:
         out: list[tuple[str, float] | None] = []
         for (raw, conf), c in zip(raws, crops, strict=True):
             text = guard(
-                raw, int(c.shape[1]), int(c.shape[0]), fold_hearts=self.fold_hearts
+                raw,
+                int(c.shape[1]),
+                int(c.shape[0]),
+                fold_hearts=self.fold_hearts,
+                ruby=self.ruby,
             )
             out.append(None if text is None else (text, conf))
         return out
@@ -911,6 +949,7 @@ __all__ = [
     "V7",
     "V8",
     "V8_PREVIEW",
+    "V18_PREVIEW",
     "OcrReader",
     "OcrReaderWeightsMissing",
     "crop_box",
@@ -920,6 +959,7 @@ __all__ = [
     "length_cap",
     "normalize_read",
     "pad_box",
+    "strip_rt",
     "tight_pad_box",
     "token_confidence",
 ]

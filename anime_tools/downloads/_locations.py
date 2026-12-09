@@ -52,7 +52,7 @@ SOFT_PROMPT_URL = (
 )
 
 # PaddleOCR-VL-1.6 — the 0.9 B VLM base the opt-in readers (v8 and older) are fine-tuned
-# from (Apache-2.0; ERNIE LM + NaViT tower); the default 1.8-v1-preview carries its own
+# from (Apache-2.0; ERNIE LM + NaViT tower); the default 1.8-v1 carries its own
 # weights. A flat checkpoint dir, so the remote modeling files ride along with the weights. `anime_tools.ocr.reader` reads it.
 VL16_BASE_REPO = "PaddlePaddle/PaddleOCR-VL-1.6"
 VL16_BASE_FILES = (
@@ -74,16 +74,18 @@ VL16_BASE_FILES = (
 )
 VL16_BASE_DIR = "models/paddleocr_vl_1.6"
 
-# The manga OCR reader **1.8-v1-preview**, the default, under ``v1-preview/`` of its own
-# repo (the first reader on the 1.8 base; v1 is declared after more reads): PaddleOCR-VL-1.8 fine-tuned as v8 was (a LoRA on
-# the vision tower + projector, the ERNIE decoder layers fully trained) and merged into one
-# model dir — the base, the tower LoRA, the decoder layers and the rows of the 740 tokens it
-# adds (``♡``, ``💢`` and the 738 characters the base tokenizer spells in UTF-8 bytes that
-# the training labels hold 20 times or more), with a tokenizer that holds them and a
-# processor whose pixel floor is the 37,632 px it trained at. ``AutoModelForImageTextToText``
-# / ``AutoProcessor`` load it as is; no base row, no peft.
+# The manga OCR reader **1.8-v1**, the default, under ``v1/`` of its own repo:
+# PaddleOCR-VL-1.8 fine-tuned as v8 was (a LoRA on the vision tower + projector, the ERNIE
+# decoder layers fully trained) and merged into one model dir — the base, the tower LoRA,
+# the decoder layers and the rows of the 741 tokens it adds (``<rt>`` / ``</rt>``, ``♡``,
+# ``💢`` and the 737 characters the base tokenizer spells in UTF-8 bytes that the training
+# labels hold 20 times or more), with a tokenizer that holds them and a processor whose
+# pixel floor is the 28,224 px it trained at. It writes furigana as ``<rt>…</rt>`` after
+# their kanji. ``AutoModelForImageTextToText`` / ``AutoProcessor`` load it as is; no base
+# row, no peft. ``v1-preview/`` (opt-in) is the first 1.8 reader: 740 tokens, no ruby,
+# 37,632 px.
 OCR_READER_18_REPO = "sorryhyun/paddleocr-vl-1.8-manga-ft"
-OCR_READER_18_SUBFOLDER = "v1-preview"
+OCR_READER_18_SUBFOLDER = "v1"
 OCR_READER_18_FILES = (
     "config.json",
     "generation_config.json",
@@ -93,10 +95,15 @@ OCR_READER_18_FILES = (
     "tokenizer.json",
     "tokenizer_config.json",
 )
-OCR_READER_18_DIR = "models/paddleocr_vl_1.8_manga_ft_v1_preview"
-OCR_READER_18_REVISION = "654429c82a620e21df4f7abbfad00b1b5663eb65"
-"""Hub commit of the default reader — **1.8-v1-preview** (``mainsub_1203_1642`` ``ep3``, 3 epochs on
-v8's labels as reviewed by 2026-12-03, on PaddleOCR-VL-1.8, 37,632 px)."""
+OCR_READER_18_DIR = "models/paddleocr_vl_1.8_manga_ft_v1"
+OCR_READER_18_REVISION = "18a95979dee4159aed8a477af54f1339a18862b6"
+"""Hub commit of the default reader — **1.8-v1** (``ruby_1209_2203`` ``ep3``, 3 epochs on the
+labels as reviewed by 2026-12-09 with furigana as rt markup, on PaddleOCR-VL-1.8, 28,224 px)."""
+OCR_READER_18_V1_PREVIEW_SUBFOLDER = "v1-preview"
+OCR_READER_18_V1_PREVIEW_DIR = "models/paddleocr_vl_1.8_manga_ft_v1_preview"
+OCR_READER_18_V1_PREVIEW_REVISION = "654429c82a620e21df4f7abbfad00b1b5663eb65"
+"""Hub commit of the opt-in **1.8-v1-preview** (``mainsub_1203_1642`` ``ep3``, the default of
+0.19.x; v8's labels as reviewed by 2026-12-03, 37,632 px)."""
 
 # The opt-in v8 (the default of 0.18.x), **v8** under the repo's ``v8/`` subfolder: a peft
 # LoRA on the base's vision tower + projector, its fully fine-tuned ERNIE decoder layers,
@@ -189,9 +196,15 @@ def default_vl16_base_dir() -> Path:
 
 
 def default_ocr_reader_18_dir() -> Path:
-    """``<home>/models/paddleocr_vl_1.8_manga_ft_v1_preview`` — the default 1.8-v1-preview reader, one merged
+    """``<home>/models/paddleocr_vl_1.8_manga_ft_v1`` — the default 1.8-v1 reader, one merged
     model dir (``OcrReader.load()``)."""
     return resolve_path(OCR_READER_18_DIR)
+
+
+def default_ocr_reader_18_v1_preview_dir() -> Path:
+    """``<home>/models/paddleocr_vl_1.8_manga_ft_v1_preview`` — the opt-in 1.8-v1-preview
+    reader (``OcrReader.load(version="1.8-v1-preview")``)."""
+    return resolve_path(OCR_READER_18_V1_PREVIEW_DIR)
 
 
 def default_ocr_reader_dir() -> Path:

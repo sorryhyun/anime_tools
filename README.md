@@ -30,7 +30,7 @@ Windows (PowerShell)
 irm https://github.com/sorryhyun/anime_tools/releases/latest/download/install.ps1 | iex
 ```
 
-`ANIME_TOOLS_VERSION=v0.19.0` pins a tag, `TORCH_INDEX=https://download.pytorch.org/whl/cu128` picks
+`ANIME_TOOLS_VERSION=v0.20.0` pins a tag, `TORCH_INDEX=https://download.pytorch.org/whl/cu128` picks
 a torch
 index (PyPI's Linux wheel is already CUDA; the Windows installer defaults to cu132, since PyPI's
 win32 wheel is CPU-only).
@@ -158,7 +158,7 @@ workspace/                                       everything the tools write
 (export_target_dir)/resized/ masks/ _excluded/   the published dataset    ← written only by Export (originals from src; --resize_cap / --webp / --combine_ocr)
 models/captioners/anima-tagger-pixai/           tagger checkpoint (auto-fetched from sorryhyun/anima-tagger)
 models/sam3/  models/pe/  models/animetext/       SAM3 / PE-Spatial / OCR text-block detector
-models/paddleocr_vl_1.8_manga_ft/                   the manga VL reader (1.8-v1-preview, one merged model dir)
+models/paddleocr_vl_1.8_manga_ft_v1*/                the manga VL readers (1.8-v1, opt-in 1.8-v1-preview; one merged model dir each)
 models/paddleocr_vl_1.6*/                             the opt-in 1.6 readers (VL-1.6 base + v8 … v6 tower LoRA/LM)
 networks/calibration/sam3_girl_prompt.safetensors  SAM3 subject soft prompt (default `--prompt_embed`)
 ```

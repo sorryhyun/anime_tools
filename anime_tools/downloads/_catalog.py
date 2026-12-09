@@ -34,6 +34,8 @@ from anime_tools.downloads._locations import (
     OCR_READER_18_REPO,
     OCR_READER_18_REVISION,
     OCR_READER_18_SUBFOLDER,
+    OCR_READER_18_V1_PREVIEW_REVISION,
+    OCR_READER_18_V1_PREVIEW_SUBFOLDER,
     OCR_READER_FILES,
     OCR_READER_LEGACY_FILES,
     OCR_READER_REPO,
@@ -60,6 +62,7 @@ from anime_tools.downloads._locations import (
     VL16_BASE_REPO,
     default_animetext_dir,
     default_ocr_reader_18_dir,
+    default_ocr_reader_18_v1_preview_dir,
     default_ocr_reader_dir,
     default_ocr_reader_v6_dir,
     default_ocr_reader_v7_dir,
@@ -186,9 +189,9 @@ def catalog() -> tuple[Asset, ...]:
             "joins stays in the hub cache.",
         ),
         Asset(
-            id="ocr_reader_18_v1_preview",
+            id="ocr_reader_18_v1",
             pack="ocr",
-            title="Manga OCR reader 1.8-v1-preview (PaddleOCR-VL-1.8, fine-tuned and merged)",
+            title="Manga OCR reader 1.8-v1 (PaddleOCR-VL-1.8, fine-tuned and merged)",
             repo=OCR_READER_18_REPO,
             subfolder=OCR_READER_18_SUBFOLDER,
             files=OCR_READER_18_FILES,
@@ -197,14 +200,32 @@ def catalog() -> tuple[Asset, ...]:
             used_by="OCR text (the manga VL reader; anime_tools.ocr.reader)",
             stages=("ocr",),
             notes="1.8 GB, Apache-2.0, one model dir: PaddleOCR-VL-1.8 with its "
-            "tower LoRA merged, its decoder layers fine-tuned and 740 tokens of its "
-            "own (♡, 💢 and 738 characters the base spells in bytes). Reads every "
-            "box the detector finds — balloon speech, hearts, small kana and the "
-            "hand-lettered onomatopoeia a print recognizer garbles; a crop reader, "
-            "not a detector. Trained on detector boxes over Manga109-s plus KO / ZH "
-            "SFX and KO speech (fan-translated pages and doujinshi); reads the main "
-            "text of a box cut with a 4 px margin, JA, KO and ZH, with a block's "
-            "line breaks as \\n, at a 37,632 px floor.",
+            "tower LoRA merged, its decoder layers fine-tuned and 741 tokens of its "
+            "own (<rt> / </rt>, ♡, 💢 and 737 characters the base spells in bytes). "
+            "Reads every box the detector finds — balloon speech, hearts, small kana "
+            "and the hand-lettered onomatopoeia a print recognizer garbles; a crop "
+            "reader, not a detector. Trained on detector boxes over Manga109-s plus "
+            "KO / ZH SFX and KO speech (fan-translated pages and doujinshi); reads the "
+            "main text of a box cut with a 4 px margin, JA, KO and ZH, with a block's "
+            "line breaks as \\n and furigana as <rt> markup (stripped unless asked "
+            "for), at a 28,224 px floor.",
+        ),
+        Asset(
+            id="ocr_reader_18_v1_preview",
+            pack="ocr",
+            title="Manga OCR reader 1.8-v1-preview (the reader of 0.19.x)",
+            repo=OCR_READER_18_REPO,
+            subfolder=OCR_READER_18_V1_PREVIEW_SUBFOLDER,
+            files=OCR_READER_18_FILES,
+            revision=OCR_READER_18_V1_PREVIEW_REVISION,
+            dest=default_ocr_reader_18_v1_preview_dir(),
+            used_by="OCR text with --vl_reader 1.8-v1-preview (anime_tools.ocr.reader)",
+            stages=(),
+            notes="Opt-in: 1.8 GB, fetched on first use of --vl_reader "
+            "1.8-v1-preview. The first 1.8 reader: 740 added tokens, no ruby, a "
+            "37,632 px floor. Against 1.8-v1 on the same crops: COO SFX 81.0 % "
+            "(82.3 %), COO speech 95.6 % (95.5 %), doujin SFX 420 / 593 (405), "
+            "KO 31 / 48 (32), ZH 31 / 50 (36).",
         ),
         Asset(
             id="vl16_base",
@@ -234,8 +255,8 @@ def catalog() -> tuple[Asset, ...]:
             notes="Opt-in: 0.65 GB (tower LoRA 143 MB + fine-tuned LM layers 510 MB + the "
             "rows of ♡ and 💢), fetched with the 1.6 base on first use of --vl_reader "
             "v8. The same task and crops as the default, on PaddleOCR-VL-1.6. Against "
-            "1.8-v1-preview on the same crops: COO SFX 81.9 % (81.0 %), COO speech 96.2 % (95.6 %), "
-            "doujin SFX 402 / 593 (420), KO 33 / 48 (31), ZH 32 / 50 (31).",
+            "1.8-v1 on the same crops: COO SFX 81.9 % (82.3 %), COO speech 96.2 % (95.5 %), "
+            "doujin SFX 402 / 593 (405), KO 33 / 48 (32), ZH 32 / 50 (36).",
         ),
         Asset(
             id="ocr_reader_v8_preview",
