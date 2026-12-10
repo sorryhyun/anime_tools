@@ -164,14 +164,15 @@ at the CJK area overran the cap on plain balloons (``Yesterday's video was
 amazing.``, 27 letters on a 15-glyph crop — 37 of the 84 English reads the
 guard dropped on 150 hitocrawl ``en`` pages, 2026-10-29)."""
 
-_RT_RE = re.compile(r"<rt>.*?</rt>", re.DOTALL)
+_RT_RE = re.compile(r"<rt>[^<>]*</rt>")
 _RT_TAG_RE = re.compile(r"</?rt>")
 
 
 def strip_rt(text: str) -> str:
     """The read without its ruby: every ``<rt>…</rt>`` (a furigana reading the 1.8-v1
     reader writes after its kanji) removed with its reading, and a tag left unpaired by a
-    cut-off decode dropped."""
+    cut-off decode dropped. A reading holds no tag, so an ``<rt>`` left open keeps the
+    text up to the next pair's ``</rt>``."""
     return _RT_TAG_RE.sub("", _RT_RE.sub("", text))
 
 

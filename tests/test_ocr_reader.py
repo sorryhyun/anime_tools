@@ -73,6 +73,10 @@ def test_the_guard_drops_ruby_unless_asked():
     read = "本当<rt>ほんとう</rt>に\n大丈夫<rt>だいじょうぶ</rt>?"
     assert reader.strip_rt(read) == "本当に\n大丈夫?"
     assert reader.strip_rt("帰<rt>かえ") == "帰かえ"  # a tag a cut-off decode left open
+    # an open tag keeps the text up to the next pair
+    assert (
+        reader.strip_rt("はぁ<rt>アリナ\n射精<rt>で</rt>そう") == "はぁアリナ\n射精そう"
+    )
     assert reader.guard(read, 60, 120) == "本当に\n大丈夫?"
     assert reader.guard(read, 60, 120, ruby=True) == read
     # only a reading: nothing to keep
