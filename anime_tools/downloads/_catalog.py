@@ -34,6 +34,8 @@ from anime_tools.downloads._locations import (
     OCR_READER_18_REPO,
     OCR_READER_18_REVISION,
     OCR_READER_18_SUBFOLDER,
+    OCR_READER_18_V1_1_REVISION,
+    OCR_READER_18_V1_1_SUBFOLDER,
     OCR_READER_18_V1_PREVIEW_REVISION,
     OCR_READER_18_V1_PREVIEW_SUBFOLDER,
     OCR_READER_FILES,
@@ -62,6 +64,7 @@ from anime_tools.downloads._locations import (
     VL16_BASE_REPO,
     default_animetext_dir,
     default_ocr_reader_18_dir,
+    default_ocr_reader_18_v1_1_dir,
     default_ocr_reader_18_v1_preview_dir,
     default_ocr_reader_dir,
     default_ocr_reader_v6_dir,
@@ -189,17 +192,40 @@ def catalog() -> tuple[Asset, ...]:
             "joins stays in the hub cache.",
         ),
         Asset(
+            id="ocr_reader_18_v1_1",
+            pack="ocr",
+            title="Manga OCR reader 1.8-v1.1 (PaddleOCR-VL-1.8, MLP cut 20 %, fine-tuned and merged)",
+            repo=OCR_READER_18_REPO,
+            subfolder=OCR_READER_18_V1_1_SUBFOLDER,
+            files=OCR_READER_18_FILES,
+            revision=OCR_READER_18_V1_1_REVISION,
+            dest=default_ocr_reader_18_v1_1_dir(),
+            used_by="OCR text (the manga VL reader; anime_tools.ocr.reader)",
+            stages=("ocr",),
+            notes="1.6 GB, Apache-2.0, one model dir: PaddleOCR-VL-1.8 with 20 % of "
+            "every layer's MLP units removed (818 M parameters), a tower LoRA and a "
+            "decoder LoRA merged in, and 742 tokens of its own (<rt> / </rt>, ♡, 💢 and "
+            "738 characters the base spells in bytes). Reads every box the detector "
+            "finds — balloon speech, hearts, small kana and the hand-lettered "
+            "onomatopoeia a print recognizer garbles; a crop reader, not a detector. "
+            "Reads the main text of a box cut with a 4 px margin, JA, KO and ZH, with a "
+            "block's line breaks as \\n and furigana as <rt> markup (stripped unless "
+            "asked for), at a 28,224 px floor. Against 1.8-v1 on the same crops: COO "
+            "SFX 82.4 % (82.3 %), COO speech 95.5 % (95.5 %), doujin SFX 431 / 593 "
+            "(405), KO 34 / 48 (32), ZH 36 / 50 (36).",
+        ),
+        Asset(
             id="ocr_reader_18_v1",
             pack="ocr",
-            title="Manga OCR reader 1.8-v1 (PaddleOCR-VL-1.8, fine-tuned and merged)",
+            title="Manga OCR reader 1.8-v1 (the reader of 0.20.x)",
             repo=OCR_READER_18_REPO,
             subfolder=OCR_READER_18_SUBFOLDER,
             files=OCR_READER_18_FILES,
             revision=OCR_READER_18_REVISION,
             dest=default_ocr_reader_18_dir(),
-            used_by="OCR text (the manga VL reader; anime_tools.ocr.reader)",
-            stages=("ocr",),
-            notes="1.8 GB, Apache-2.0, one model dir: PaddleOCR-VL-1.8 with its "
+            used_by="OCR text with --vl_reader 1.8-v1 (anime_tools.ocr.reader)",
+            stages=(),
+            notes="Opt-in: 1.8 GB, fetched on first use of --vl_reader 1.8-v1. Apache-2.0, one model dir: PaddleOCR-VL-1.8 with its "
             "tower LoRA merged, its decoder layers fine-tuned and 741 tokens of its "
             "own (<rt> / </rt>, ♡, 💢 and 737 characters the base spells in bytes). "
             "Reads every box the detector finds — balloon speech, hearts, small kana "

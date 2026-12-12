@@ -6,7 +6,14 @@ as ``はんぱん`` / ``でくv`` / nothing from the CTC stack this package reti
 :class:`OcrReader` is the reader for those lines and the speech alike: a crop
 in, a string out, no detection.
 
-**1.8-v1 (the default)** is PaddleOCR-VL-1.8 with a LoRA on the vision tower + projector,
+**1.8-v1.1 (the default)** is 1.8-v1's task, crops and floor on a smaller model:
+PaddleOCR-VL-1.8 with 20 % of every layer's MLP units removed (818 M parameters), a LoRA on
+the tower and one on the decoder merged in, 742 added tokens (v1's and one kanji)
+(``v1.1/``, catalog row ``ocr_reader_18_v1_1``; its ``config.json`` holds the cut widths).
+On the same crops and folds: COO SFX 82.4 %, speech 95.5 %, doujin SFX 431 / 593, KO 34 / 48,
+ZH 36 / 50.
+
+**1.8-v1 (opt-in, ``version="1.8-v1"``)**, the default of 0.20.x, is PaddleOCR-VL-1.8 with a LoRA on the vision tower + projector,
 **fully fine-tuned ERNIE decoder layers** and 741 tokens of its own (``<rt>`` / ``</rt>``,
 ``♡``, ``💢`` and the 737 characters the base tokenizer spells in UTF-8 bytes that its
 labels hold 20 times or more), shipped merged as one model dir
@@ -49,8 +56,8 @@ Every read passes :func:`guard`: an empty decode and a read longer than
 judged: lettering repeats (``오라`` × 10, ``ぎゃあああ``), and a repetition test
 threw away correct reads. :func:`length_cap` is torch-free.
 
-Weights are catalog rows (:mod:`anime_tools.downloads`): ``ocr_reader_18_v1`` (the
-merged dir, 1.8 GB) for the default; the opt-in readers below are ``vl16_base`` (the
+Weights are catalog rows (:mod:`anime_tools.downloads`): ``ocr_reader_18_v1_1`` (the
+merged dir, 1.6 GB) for the default; the opt-in readers below are ``vl16_base`` (the
 Apache-2.0 PaddleOCR-VL-1.6 base, 1.9 GB) and their own row (tower LoRA 143 MB + LM
 layers 510 MB + ``vocab.safetensors`` from v8_preview on, the embedding and
 ``lm_head`` rows of the added tokens). :meth:`OcrReader.load` fetches what is missing.
@@ -97,22 +104,24 @@ from anime_tools.downloads import (
 PROMPT = "OCR:"
 """The crop task of the base model's chat template; the fine-tune kept it."""
 
-DEFAULT_VERSION = "1.8-v1"
+DEFAULT_VERSION = "1.8-v1.1"
+V18_V1 = "1.8-v1"
 V18_PREVIEW = "1.8-v1-preview"
 V8 = "v8"
 V8_PREVIEW = "v8_preview"
 V7 = "v7"
 V6 = "v6"
-READER_VERSIONS = (DEFAULT_VERSION, V18_PREVIEW, V8, V8_PREVIEW, V7, V6)
-"""The readers :meth:`OcrReader.load` knows: 1.8-v1 and the opt-in 1.8-v1-preview, v8,
+READER_VERSIONS = (DEFAULT_VERSION, V18_V1, V18_PREVIEW, V8, V8_PREVIEW, V7, V6)
+"""The readers :meth:`OcrReader.load` knows: 1.8-v1.1 and the opt-in 1.8-v1, 1.8-v1-preview, v8,
 v8_preview and v7 (:func:`tight_pad_box` crops), and the opt-in v6 (:data:`CROP_PAD` crops)."""
-MERGED_VERSIONS = frozenset({DEFAULT_VERSION, V18_PREVIEW})
+MERGED_VERSIONS = frozenset({DEFAULT_VERSION, V18_V1, V18_PREVIEW})
 """The readers shipped as one model dir (base, tower LoRA, LM layers and added tokens
 merged, the processor at the reader's pixel floor); the rest are a LoRA dir over the
 1.6 base."""
 
 _CATALOG_ROW = {
-    DEFAULT_VERSION: "ocr_reader_18_v1",
+    DEFAULT_VERSION: "ocr_reader_18_v1_1",
+    V18_V1: "ocr_reader_18_v1",
     V18_PREVIEW: "ocr_reader_18_v1_preview",
     V8: "ocr_reader",
     V8_PREVIEW: "ocr_reader_v8_preview",
@@ -169,8 +178,8 @@ _RT_TAG_RE = re.compile(r"</?rt>")
 
 
 def strip_rt(text: str) -> str:
-    """The read without its ruby: every ``<rt>…</rt>`` (a furigana reading the 1.8-v1
-    reader writes after its kanji) removed with its reading, and a tag left unpaired by a
+    """The read without its ruby: every ``<rt>…</rt>`` (a furigana reading the 1.8
+    readers from v1 write after its kanji) removed with its reading, and a tag left unpaired by a
     cut-off decode dropped. A reading holds no tag, so an ``<rt>`` left open keeps the
     text up to the next pair's ``</rt>``."""
     return _RT_TAG_RE.sub("", _RT_RE.sub("", text))
@@ -565,7 +574,7 @@ class OcrReader:
         the weights.
 
         ``min_pixels`` (kept as :attr:`min_edge`) is the floor a crop is upscaled to;
-        ``None`` takes the processor's, which for 1.8-v1 is the 28,224 px it trained at (1.8-v1-preview:
+        ``None`` takes the processor's, which for 1.8-v1.1 and 1.8-v1 is the 28,224 px it trained at (1.8-v1-preview:
         37,632) and for the 1.6 readers the base's 112,896. ``few_left`` (kept as
         :attr:`few_left`, 0 = off): see :data:`FEW_LEFT`.
         ``attn`` is the attention implementation transformers loads the model
@@ -578,8 +587,8 @@ class OcrReader:
         which writes ``♥`` for both hearts; the 1.8 readers, v8 and v8_preview keep ``♥`` (filled)
         and ``♡`` (outlined) apart.
 
-        ``ruby`` (kept as :attr:`ruby`): keep the ``<rt>…</rt>`` furigana markup 1.8-v1
-        writes in a read; off, reads come without it (:func:`strip_rt`).
+        ``ruby`` (kept as :attr:`ruby`): keep the ``<rt>…</rt>`` furigana markup the 1.8
+        readers from v1 write in a read; off, reads come without it (:func:`strip_rt`).
 
         bf16 holds on every device, MPS included — measured 2026-09-09 at 860 ms
         a crop there against a CPU's 4960, same decodes.
@@ -951,6 +960,7 @@ __all__ = [
     "V8",
     "V8_PREVIEW",
     "V18_PREVIEW",
+    "V18_V1",
     "OcrReader",
     "OcrReaderWeightsMissing",
     "crop_box",

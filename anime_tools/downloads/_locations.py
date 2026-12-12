@@ -52,7 +52,7 @@ SOFT_PROMPT_URL = (
 )
 
 # PaddleOCR-VL-1.6 — the 0.9 B VLM base the opt-in readers (v8 and older) are fine-tuned
-# from (Apache-2.0; ERNIE LM + NaViT tower); the default 1.8-v1 carries its own
+# from (Apache-2.0; ERNIE LM + NaViT tower); the 1.8 readers carry their own
 # weights. A flat checkpoint dir, so the remote modeling files ride along with the weights. `anime_tools.ocr.reader` reads it.
 VL16_BASE_REPO = "PaddlePaddle/PaddleOCR-VL-1.6"
 VL16_BASE_FILES = (
@@ -74,7 +74,7 @@ VL16_BASE_FILES = (
 )
 VL16_BASE_DIR = "models/paddleocr_vl_1.6"
 
-# The manga OCR reader **1.8-v1**, the default, under ``v1/`` of its own repo:
+# The manga OCR reader **1.8-v1**, opt-in since 0.21.0, under ``v1/`` of its own repo:
 # PaddleOCR-VL-1.8 fine-tuned as v8 was (a LoRA on the vision tower + projector, the ERNIE
 # decoder layers fully trained) and merged into one model dir — the base, the tower LoRA,
 # the decoder layers and the rows of the 741 tokens it adds (``<rt>`` / ``</rt>``, ``♡``,
@@ -99,6 +99,16 @@ OCR_READER_18_DIR = "models/paddleocr_vl_1.8_manga_ft_v1"
 OCR_READER_18_REVISION = "18a95979dee4159aed8a477af54f1339a18862b6"
 """Hub commit of the default reader — **1.8-v1** (``ruby_1209_2203`` ``ep3``, 3 epochs on the
 labels as reviewed by 2026-12-09 with furigana as rt markup, on PaddleOCR-VL-1.8, 28,224 px)."""
+# The default **1.8-v1.1** under ``v1.1/``: the same files, task and floor as v1 on
+# PaddleOCR-VL-1.8 with 20 % of every layer's MLP units removed (tower 4,304 -> 3,443,
+# decoder 3,072 -> 2,458; 818 M parameters), a LoRA on the tower and one on the decoder
+# merged in, 742 added tokens (v1's and one kanji). Its ``config.json`` holds the cut
+# widths, so it loads from its own dir and never with a stock 1.8 config.
+OCR_READER_18_V1_1_SUBFOLDER = "v1.1"
+OCR_READER_18_V1_1_DIR = "models/paddleocr_vl_1.8_manga_ft_v1_1"
+OCR_READER_18_V1_1_REVISION = "d04f037e7e819ede900b341b611a8eb20ba66c0b"
+"""Hub commit of the default reader — **1.8-v1.1** (``w20lr_1212_1829`` ``ep3``, 3 epochs on
+the labels as reviewed by 2026-12-12, the 20 % MLP cut of PaddleOCR-VL-1.8, 28,224 px)."""
 OCR_READER_18_V1_PREVIEW_SUBFOLDER = "v1-preview"
 OCR_READER_18_V1_PREVIEW_DIR = "models/paddleocr_vl_1.8_manga_ft_v1_preview"
 OCR_READER_18_V1_PREVIEW_REVISION = "654429c82a620e21df4f7abbfad00b1b5663eb65"
@@ -199,6 +209,12 @@ def default_ocr_reader_18_dir() -> Path:
     """``<home>/models/paddleocr_vl_1.8_manga_ft_v1`` — the default 1.8-v1 reader, one merged
     model dir (``OcrReader.load()``)."""
     return resolve_path(OCR_READER_18_DIR)
+
+
+def default_ocr_reader_18_v1_1_dir() -> Path:
+    """``<home>/models/paddleocr_vl_1.8_manga_ft_v1_1`` — the default 1.8-v1.1 reader, one
+    merged model dir."""
+    return resolve_path(OCR_READER_18_V1_1_DIR)
 
 
 def default_ocr_reader_18_v1_preview_dir() -> Path:
