@@ -16,6 +16,7 @@ import pytest
 
 from anime_tools import downloads as DL
 from anime_tools.captions.ocr_sidecar import OcrLine
+from anime_tools.downloads import _locations as LOC
 from anime_tools.ocr import animetext, reread
 from anime_tools.stages.requests import OcrRequest
 
@@ -345,7 +346,7 @@ def test_an_empty_line_lives_by_its_read():
 
 def test_the_row_lands_where_the_loader_looks_and_names_the_stage(home):
     row = DL.by_id()["animetext_det"]
-    assert row.dest == DL.default_animetext_dir() == home / "models" / "animetext"
+    assert row.dest == LOC.default_animetext_dir() == home / "models" / "animetext"
     assert row.subfolder == "yolo12l_animetext"
     assert DL.ANIMETEXT_WEIGHTS in row.files and "threshold.json" in row.files
     # The stage's one detector, so the stage bar warns before a run; the default VL
