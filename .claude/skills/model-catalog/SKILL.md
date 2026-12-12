@@ -8,11 +8,13 @@ loader's default path, or touching the GUI Models pane.
 
 # The model catalog
 
-The package is four halves: `_locations.py` (where each weight lives — the repo, filename and
-destination constants the loaders import), `_assets.py` (`Asset` / `Pack` and the fetch engine),
-`_catalog.py` (the rows, plus `by_id` / `by_pack` / `expand`) and `_cli.py`
-(`python -m anime_tools.downloads`). `__init__.py` re-exports the public surface, so every existing
-`from anime_tools.downloads import …` is unchanged.
+The package is four halves: `_catalog.py` (the rows, each with its repo, subfolder, revision and
+destination written in it, plus `by_id` / `by_pack` / `expand` / `ensure`), `_locations.py` (only
+the names a loader outside the catalog imports: the tagger's repo and dir, the SAM3 and soft-prompt
+flag defaults, PE-Spatial, the OCR readers' file names, the detector's weight file, the wiki
+parquet), `_assets.py` (`Asset` / `Pack` and the fetch engine) and `_cli.py`
+(`python -m anime_tools.downloads`). `__init__.py` exports the catalog API and the `_locations`
+names.
 
 `anime_tools/downloads/` (torch-free) is one `Asset` per checkpoint: the tagger + its backbone (public pixai by default; dbv4 is gated), SAM3, PE-Spatial,
 the SAM3 subject soft prompt, the OCR trio (AnimeText detector, PaddleOCR-VL-1.6 base, the manga
@@ -23,9 +25,10 @@ GUI's Models pane runs exactly that. `tests/test_downloads.py` pins the behaviou
 
 ## The one rule
 
-It is the single source of truth for weight locations. `vision/pe.py`,
-`masking/_sam3.py`'s flag defaults, `ocr/animetext.py` and `ocr/reader.py` import theirs from here
-(`default_pe_spatial_path`, `default_animetext_dir`, `default_ocr_reader_dir`, …). A path you
+It is the single source of truth for weight locations. A loader reaches its weights by row id
+(`ensure(row_id)`, below), so the row's `dest` is the one spelling of the path; a name goes in
+`_locations.py` only when a loader needs it outside a row (a `--checkpoint` flag default,
+`default_pe_spatial_path`, the file names `ocr/reader.py` checks). A path you
 could point elsewhere is a Download button that writes where the loader doesn't look;
 `test_rows_land_where_the_loaders_look` is the guard. Destinations hang off `models_dir()`
 (`_env.py`), which follows the curation home. The tagger's `TAGGER_HF_REPO` /
@@ -73,8 +76,9 @@ they arrive.
 1. Add the `Asset(...)` to `catalog()` in dependency order. Pick a stable `id`; the GUI and the
    trainer address rows by it. Give it a `pack=` from `PACKS` — a new kind of weight gets a new
    `Pack` first.
-2. Put the loader's default path in this module as a `default_*` function and import it from the
-   loader; never spell the path in the loader.
+2. Write the repo, subfolder, revision and `dest` in the row itself. The loader reaches it with
+   `ensure("<id>")`; only a name the loader needs outside that call (a flag default, a file name
+   it checks) goes in `_locations.py`. Never spell the path in the loader.
 3. If the row is derived, write the `build(dest, log)` callable here and list its inputs in
    `derived`.
 4. Tests: `test_downloads.py` — `test_rows_land_where_the_loaders_look` gets the new loader

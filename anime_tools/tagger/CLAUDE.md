@@ -12,7 +12,7 @@ from it, so the vocab build and the ComfyUI node do not load a backbone to read 
 
 | Module | What is in it |
 |---|---|
-| `dbv4_meta.py` | where a checkpoint's *files* live: `BACKBONES` specs (`backbone_for`, `backend_of`, `fetch_hint`, `backbone_cached`), the backbone repo ids, the required/optional file sets; re-exports `TAGGER_HF_REPO` / `TAGGER_HF_SUBFOLDER` / `DEFAULT_TAGGER_DIR`, which are spelled in `downloads/_locations.py` |
+| `dbv4_meta.py` | where a checkpoint's *files* live: `BACKBONES` specs (`backbone_for`, `backend_of`, `fetch_hint`, `backbone_cached`), the backbone repo ids, the required/optional file sets; re-exports `TAGGER_HF_REPO` / `TAGGER_HF_SUBFOLDER` / `DEFAULT_TAGGER_DIR`, which are spelled in `downloads/_locations.py` (the tagger row reads them too) |
 | `schema.py` | what a tag *means* to a checkpoint: `SLOT_ORDER`, `TAG_TYPE_NAMES`, `RATINGS`, `PEOPLE_COUNT_LABELS`, `TagEntry`, `dedupe_count_tags` |
 | `fetch.py` | getting one onto disk: `ensure_tagger_checkpoint` (the catalog's `tagger` row through `downloads.ensure`), `ensure_tagger_backbone`, `is_backbone_dir` |
 

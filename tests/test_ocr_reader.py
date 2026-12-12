@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 
 from anime_tools import downloads as DL
-from anime_tools.downloads import _locations as LOC
 from anime_tools.ocr import reader
 
 # ---- the decode guard ---------------------------------------------------
@@ -209,11 +208,9 @@ def test_crop_box_returns_the_padded_window_or_none():
 def test_the_reader_rows_land_where_the_loader_looks(home):
     by = DL.by_id()
     v11 = by["ocr_reader_18_v1_1"]
-    assert v11.dest == LOC.default_ocr_reader_18_v1_1_dir()
     assert v11.dest == home / "models" / "paddleocr_vl_1.8_manga_ft_v1_1"
     assert v11.subfolder == "v1.1" and v11.revision
     assert v11.files == DL.OCR_READER_18_FILES
-    assert by["ocr_reader_18_v1"].dest == LOC.default_ocr_reader_18_dir()
     assert (
         by["ocr_reader_18_v1"].dest == home / "models" / "paddleocr_vl_1.8_manga_ft_v1"
     )
@@ -222,26 +219,23 @@ def test_the_reader_rows_land_where_the_loader_looks(home):
     assert row.subfolder == "v1" and row.revision and row.revision != v11.revision
     assert row.stages == ()
     pre = by["ocr_reader_18_v1_preview"]
-    assert pre.dest == LOC.default_ocr_reader_18_v1_preview_dir()
     assert pre.dest == home / "models" / "paddleocr_vl_1.8_manga_ft_v1_preview"
     assert pre.subfolder == "v1-preview" and pre.revision != row.revision
     assert pre.files == DL.OCR_READER_18_FILES and pre.stages == ()
     assert "model.safetensors" in DL.OCR_READER_18_FILES
-    assert by["vl16_base"].dest == LOC.default_vl16_base_dir()
-    assert by["ocr_reader"].dest == LOC.default_ocr_reader_dir()
     assert by["vl16_base"].dest == home / "models" / "paddleocr_vl_1.6"
     assert by["ocr_reader"].dest == home / "models" / "paddleocr_vl_1.6_manga_lora"
     # The loader checks for exactly the files the row fetches.
-    assert set(LOC.OCR_READER_FILES) == {
+    assert set(by["ocr_reader"].files) == {
         *DL.OCR_READER_ADAPTER_FILES,
         DL.OCR_READER_LM_FILE,
         DL.OCR_READER_VOCAB_FILE,
     }
-    assert set(LOC.OCR_READER_LEGACY_FILES) == {
+    assert set(by["ocr_reader_v7"].files) == {
         *DL.OCR_READER_ADAPTER_FILES,
         DL.OCR_READER_LM_FILE,
     }
-    assert "model.safetensors" in LOC.VL16_BASE_FILES
+    assert "model.safetensors" in by["vl16_base"].files
     # The OCR stage reads every box with the default (2026-09-07, no other reader),
     # so the stage bar warns for its row before a run; 1.8-v1.1 is one merged dir, so the
     # 1.6 base is only the opt-in readers'. All sit in the ocr pack.
@@ -308,11 +302,12 @@ def test_tight_pad_box_is_the_v7_margin_capped_by_the_sides():
 def test_the_opt_in_rows_install_beside_the_default(home):
     by = DL.by_id()
     assert by["ocr_reader"].subfolder == "v8"
-    assert by["ocr_reader"].files == LOC.OCR_READER_FILES
+    v8_files = by["ocr_reader"].files
+    legacy = tuple(f for f in v8_files if f != DL.OCR_READER_VOCAB_FILE)
     for row_id, name, files in (
-        ("ocr_reader_v8_preview", "v8_preview", LOC.OCR_READER_FILES),
-        ("ocr_reader_v7", "v7", LOC.OCR_READER_LEGACY_FILES),
-        ("ocr_reader_v6", "v6", LOC.OCR_READER_LEGACY_FILES),
+        ("ocr_reader_v8_preview", "v8_preview", v8_files),
+        ("ocr_reader_v7", "v7", legacy),
+        ("ocr_reader_v6", "v6", legacy),
     ):
         row = by[row_id]
         assert row.dest == home / "models" / f"paddleocr_vl_1.6_manga_lora_{name}"

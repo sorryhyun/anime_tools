@@ -5,13 +5,13 @@ button can't write where a loader won't look.
 
 | Half | What is in it |
 |---|---|
-| :mod:`._locations` | where each weight lives: repo, filename, destination path |
+| :mod:`._locations` | the names loaders outside the catalog import (tagger repo and dir, defaults, OCR file names) |
 | :mod:`._assets` | what a row is (:class:`Asset`, :class:`Pack`) and the fetch engine |
 | :mod:`._catalog` | the rows themselves, and :func:`by_id` / :func:`by_pack` / :func:`expand` |
 | :mod:`._cli` | ``python -m anime_tools.downloads`` |
 
-The package exports the catalog API and the constants loaders outside it import; every
-other repo / path / revision stays in :mod:`._locations`, which the rows read.
+The package exports the catalog API and those names; every other repo / subfolder /
+revision / destination is written in its row (:mod:`._catalog`).
 
 Nothing here is auto-run; loaders still fetch on first use.
 """

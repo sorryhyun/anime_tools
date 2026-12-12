@@ -124,9 +124,9 @@ Each of these is implemented in one package but bites from any of them.
 - Torch stays out of the server path. `captions/`, `gui/`, `contract.py`, `downloads/`,
   every `requests.py` and `registry.py` import without torch; model imports live inside runner
   bodies. `tests/test_boundary.py` and `tests/test_registry_requests.py` pin it.
-- Weight locations are spelled once, in `downloads/_locations.py`; loaders import their
-  defaults from
-  it. Procedure: the `model-catalog` skill.
+- Weight locations are spelled once, in their row (`downloads/_catalog.py`); loaders reach
+  them with `ensure(row_id)`, and `downloads/_locations.py` holds only the names a loader needs
+  outside a row. Procedure: the `model-catalog` skill.
 - One device answer, `_device.py::resolve_device`: `cuda`, then `mps`, then `cpu`, and
   whatever `--device` said if it said anything. Every stage's model takes the device its
   runner resolved rather than probing again — the OCR stage's two models are the case

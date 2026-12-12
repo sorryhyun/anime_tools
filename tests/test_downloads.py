@@ -11,7 +11,6 @@ import pytest
 from anime_tools import downloads as DL
 from anime_tools._env import resolve_path
 from anime_tools.downloads import _catalog
-from anime_tools.downloads import _locations as LOC
 from anime_tools.downloads._assets import _say
 
 
@@ -97,7 +96,7 @@ def test_rows_land_where_the_loaders_look():
 
     # Same for the soft prompt: the --prompt_embed default is the row's file.
     embed = resolve_path(pc.build_parser().parse_args([]).prompt_embed)
-    assert embed == by["soft_prompt"].dest / LOC.SOFT_PROMPT_FILENAME
+    assert embed == by["soft_prompt"].dest / by["soft_prompt"].files[0]
 
 
 def test_the_tag_kb_lands_where_correction_looks_for_it(home):
@@ -133,15 +132,15 @@ def test_a_pinned_row_is_installed_only_at_its_revision(home, monkeypatch):
     from anime_tools.downloads._assets import REVISION_STAMP
 
     row = DL.by_id()["ocr_reader"]
-    assert row.revision == LOC.OCR_READER_REVISION
+    assert row.revision
     dest = home / "models" / "paddleocr_vl_1.6_manga_lora"
     dest.mkdir(parents=True)
-    for name in LOC.OCR_READER_FILES:
+    for name in row.files:
         (dest / name).write_bytes(b"x")
     # files present, no stamp: a pre-pin install — every file is owed again
-    assert row.missing() == list(LOC.OCR_READER_FILES)
+    assert row.missing() == list(row.files)
     (dest / REVISION_STAMP).write_text("4caffe65\n")
-    assert row.missing() == list(LOC.OCR_READER_FILES)  # stale stamp: same
+    assert row.missing() == list(row.files)  # stale stamp: same
     (dest / REVISION_STAMP).write_text(row.revision + "\n")
     assert row.installed
     (dest / DL.OCR_READER_LM_FILE).unlink()
@@ -161,12 +160,10 @@ def test_a_pinned_row_is_installed_only_at_its_revision(home, monkeypatch):
     (dest / REVISION_STAMP).unlink()
     row.fetch(log=lambda _msg: None)
     assert {k["revision"] for k in seen} == {row.revision}
-    assert {k["filename"] for k in seen} == {
-        f"{LOC.OCR_READER_SUBFOLDER}/{n}" for n in LOC.OCR_READER_FILES
-    }
+    assert {k["filename"] for k in seen} == {f"{row.subfolder}/{n}" for n in row.files}
     assert (dest / REVISION_STAMP).read_text().strip() == row.revision
     assert row.installed
-    assert not (dest / LOC.OCR_READER_SUBFOLDER).exists()
+    assert not (dest / row.subfolder).exists()
 
 
 def test_a_built_row_runs_its_build_after_fetching(home, monkeypatch):
@@ -358,8 +355,8 @@ def test_a_url_row_downloads_over_plain_https(home, monkeypatch, capsys):
     assert not row.installed
     row.fetch()
 
-    assert asked == [f"{LOC.SOFT_PROMPT_URL}/{LOC.SOFT_PROMPT_FILENAME}"]
-    landed = row.dest / LOC.SOFT_PROMPT_FILENAME
+    assert asked == [f"{row.url}/{row.files[0]}"]
+    landed = row.dest / row.files[0]
     assert landed.read_bytes() == b"soft-prompt-bytes"
     assert list(row.dest.iterdir()) == [landed]  # no .part left behind
     assert DL.by_id()["soft_prompt"].installed
@@ -378,7 +375,7 @@ def test_a_url_row_reports_a_failure_with_the_recovery(home, monkeypatch):
     with pytest.raises(FileNotFoundError) as e:
         row.fetch()
     assert "python -m anime_tools.downloads soft_prompt" in str(e.value)
-    assert not (row.dest / LOC.SOFT_PROMPT_FILENAME).exists()
+    assert not (row.dest / row.files[0]).exists()
     assert not list(row.dest.iterdir())  # the partial file is cleaned up
 
 
