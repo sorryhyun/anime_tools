@@ -210,6 +210,19 @@ def clear_temp(request: Request) -> dict[str, Any]:
         return D.clear_temp()
 
 
+@router.post("/api/temp/promote")
+def promote_temp(request: Request) -> dict[str, Any]:
+    """Move the drop area's images into the dataset — what Export's button does
+    while the sidebar is on the temp area. Refused while any job runs: one over
+    the drop area would lose its trees, one over the dataset would meet images
+    that were not there when it listed them."""
+    running = request.app.state.jobs.running
+    if running is not None:
+        raise HTTPException(409, f"job {running.id} is running")
+    with failing_as("cannot move the temp area into the dataset"):
+        return D.promote_temp(RunContext.load().roots)
+
+
 @router.post("/api/dataset/parse")
 async def dataset_parse(request: Request) -> dict[str, Any]:
     """Parse an *unsaved* caption for the editor's live clause preview.

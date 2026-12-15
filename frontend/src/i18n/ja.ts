@@ -384,6 +384,9 @@ const ja: Dict = {
     aim: (rel) => `${rel} だけ`,
     noImage: "先にサイドバーで画像を選んでください",
     batchHint: "設定の path_pattern が指すすべての画像",
+    promote: "データセットへ移動",
+    promoteHint:
+      "Export はデータセットを書き出し、一時領域は書き出しません。一時領域の画像とそのキャプション・マスク・OCR をデータセットへ移してから、そこで Export を実行してください",
     undoHint: "直前の実行が書いたキャプションを戻します",
     missingModels: (n) => `↓ モデル ${n} 件が未取得`,
     missingModelsHint: (names) =>
@@ -463,6 +466,7 @@ const ja: Dict = {
     installKind: {
       "uv-tool": "install.sh が作った uv tool 環境です — ここから更新します。",
       checkout: "リポジトリの git チェックアウトで動いています。",
+      bundled: "このパネルを起動したアプリに同梱され、そのアプリが固定したリリースで入っています。",
       other: "uv tool 以外の方法でこの環境に入っています。",
     },
     warning:
@@ -471,6 +475,7 @@ const ja: Dict = {
     updateTo: (tag) => `${tag} に更新`,
     upToDate: "すでに最新リリースです",
     nothingToDo: "インストールするものはありません",
+    withHost: "本体アプリの更新と一緒に届きます",
     updating: "更新中…",
     starting: "開始しています…",
     installedOk: "アップデートを適用しました",

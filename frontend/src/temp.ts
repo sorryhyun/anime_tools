@@ -264,6 +264,23 @@ export function createTemp(dataset: Dataset) {
     dataset.refresh();
   }
 
+  /** Move the drop area into the dataset — Export's button in the temp mode —
+      and open the dataset on the first image moved. */
+  async function promote() {
+    setError("");
+    let moved: string[];
+    try {
+      moved = (await api.promoteTemp()).moved;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      return;
+    }
+    void refetch();
+    dataset.leaveTemp();
+    dataset.setTreeMode("tree", moved.length ? { rel: moved[0], kind: "image" } : undefined);
+    dataset.refresh();
+  }
+
   /** Images the drop area holds; the sidebar draws its temp mode while there
       are any. */
   const count = () => summary()?.count ?? 0;
@@ -274,5 +291,6 @@ export function createTemp(dataset: Dataset) {
     upload,
     error,
     clear,
+    promote,
   };
 }

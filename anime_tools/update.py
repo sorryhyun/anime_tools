@@ -6,15 +6,19 @@ environment (``uv tool install "anime-tools[all] @ git+…@<tag>"``), so an upda
 is not the file merge over a working tree that the trainer's ``scripts/update.py``
 performs — there is no tree to merge and no baseline manifest to keep. It is the
 same ``uv tool install --force`` at a newer tag, and the installed version is
-whatever ``importlib.metadata`` says. That leaves three install shapes, and only
+whatever ``importlib.metadata`` says. That leaves four install shapes, and only
 one of them may be rewritten from here:
 
 ``uv-tool``
     the installer's shape — an isolated tool environment this module owns.
 ``checkout``
     a git clone of this repo (``uv sync --all-extras``); ``git pull`` owns that tree.
+``bundled``
+    the trainer's git dependency, pinned to a release by the app that launched
+    the panel (:data:`BUNDLED_ENV`) — a newer release reaches it only when that
+    app moves its pin, so it is never reported as something to install here.
 ``other``
-    a venv install, or the trainer's git dependency — its own resolver owns it.
+    a venv install — its own resolver owns it.
 
 Stdlib only (``urllib``, no ``requests``) and torch-free: the GUI server imports
 this for the version row and the release check, and runs
@@ -100,14 +104,34 @@ AVAILABLE = "available"
 AHEAD = "ahead"
 UNKNOWN = "unknown"
 
+BUNDLED_ENV = "ANIME_TOOLS_BUNDLED"
+"""Set, to its own name, by an app that ships this package at a pinned release
+and launches the panel (the trainer's GUI). Its presence is the ``bundled``
+shape: :func:`install_kind` cannot tell that venv from any other."""
+
 INSTALL_HINTS: dict[str, str] = {
+    "bundled": (
+        "bundled with {host} at a pinned release — a newer anime_tools arrives "
+        "with {host}'s own update, once {host} moves its pin"
+    ),
     "checkout": "a git checkout of the repo — `git pull && uv sync --all-extras` owns this tree",
     "other": (
-        "installed by something other than `uv tool` (a venv, or the trainer's "
-        "git dependency) — update it with the resolver that put it here"
+        "installed by something other than `uv tool` (a venv) — update it with "
+        "the resolver that put it here"
     ),
 }
-"""Why an install shape is not ours to rewrite, shown where the button would be."""
+"""Why an install shape is not ours to rewrite, shown where the button would be.
+Read through :func:`install_hint`, which fills in ``{host}``."""
+
+
+def bundled_by() -> str:
+    """The app this package is bundled with (:data:`BUNDLED_ENV`), or ``""``."""
+    return os.environ.get(BUNDLED_ENV, "").strip()
+
+
+def install_hint(kind: str) -> str:
+    """:data:`INSTALL_HINTS` for ``kind``, with the bundling app's name filled in."""
+    return INSTALL_HINTS.get(kind, "").format(host=bundled_by() or "the app")
 
 
 @dataclass(frozen=True)
@@ -178,8 +202,12 @@ def install_kind() -> str:
 
     ``uv tool`` writes a ``uv-receipt.toml`` at the root of every tool
     environment — the one marker that says "uv owns this venv and can replace
-    it", which is exactly the question being asked.
+    it", which is exactly the question being asked. The ``bundled`` shape has
+    no marker of its own, so the app that launched the panel says so
+    (:data:`BUNDLED_ENV`).
     """
+    if bundled_by():
+        return "bundled"
     if (Path(sys.prefix) / "uv-receipt.toml").is_file():
         return "uv-tool"
     root = Path(__file__).resolve().parent.parent
@@ -209,11 +237,21 @@ REPAIR_NOTE = (
 )
 
 
+BUNDLED_NOTE = (
+    "This panel is bundled with {host}, which pins {current}: {latest} reaches it "
+    "when {host}'s own update moves the pin. There is nothing to install from here."
+)
+
+
 def update_status(current: str, latest: str, kind: str) -> tuple[str, str]:
     """``(status, note)``: :func:`compare_versions`, except that a ``uv tool``
     install missing extras is :data:`AVAILABLE` at its own release, with the note
-    saying why."""
+    saying why; a ``bundled`` one's newer release comes with the note that its
+    host, not this panel, is what installs it."""
     state = compare_versions(current, latest)
+    if state == AVAILABLE and kind == "bundled":
+        host = bundled_by() or "the app"
+        return state, BUNDLED_NOTE.format(host=host, current=current, latest=latest)
     if state == CURRENT and kind == "uv-tool":
         missing = missing_extras()
         if missing:
@@ -265,7 +303,7 @@ def status(tag: str | None = None, *, timeout: float = 15.0) -> dict[str, object
         "url": release.url,
         "install": kind,
         "can_update": can_update(),
-        "hint": INSTALL_HINTS.get(kind, ""),
+        "hint": install_hint(kind),
     }
 
 
@@ -295,7 +333,7 @@ def run_update(
     print(f"anime_tools update — {current_version()} → {tag} ({kind})")
 
     if kind != "uv-tool":
-        print(f"  refusing: {INSTALL_HINTS.get(kind, kind)}", file=sys.stderr)
+        print(f"  refusing: {install_hint(kind) or kind}", file=sys.stderr)
         return 2
     uv = shutil.which("uv")
     if uv is None:

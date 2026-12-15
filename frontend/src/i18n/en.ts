@@ -400,6 +400,9 @@ const en = {
     aim: (rel: string) => `just ${rel}`,
     noImage: "select an image in the sidebar first",
     batchHint: "every image the Settings path_pattern names",
+    promote: "Move to dataset",
+    promoteHint:
+      "Export publishes the dataset, not the temp area: this moves the temp images and their captions, masks and OCR into the dataset, then Export runs from there",
     undoHint: "put back the captions the last run wrote",
     missingModels: (n: number) => `↓ ${n} model${n === 1 ? "" : "s"} missing`,
     missingModelsHint: (names: string) =>
@@ -483,6 +486,7 @@ const en = {
     installKind: {
       "uv-tool": "Installed by install.sh as its own uv tool — updated from here.",
       checkout: "Running from a git checkout of the repository.",
+      bundled: "Bundled with the app that launched this panel, at the release that app pins.",
       other: "Installed into this environment by something other than uv tool.",
     },
     warning:
@@ -491,6 +495,7 @@ const en = {
     updateTo: (tag: string) => `Update to ${tag}`,
     upToDate: "Already on the latest release",
     nothingToDo: "Nothing to install",
+    withHost: "Arrives with the host app's update",
     updating: "updating…",
     starting: "starting…",
     installedOk: "update installed",

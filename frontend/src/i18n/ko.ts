@@ -381,6 +381,9 @@ const ko: Dict = {
     aim: (rel) => `${rel} 하나만`,
     noImage: "먼저 사이드바에서 이미지를 고르세요",
     batchHint: "설정의 path_pattern이 가리키는 모든 이미지",
+    promote: "데이터셋으로 옮기기",
+    promoteHint:
+      "Export는 데이터셋을 내보내고 임시 영역은 내보내지 않습니다. 임시 영역의 이미지와 그 캡션, 마스크, OCR을 데이터셋으로 옮긴 뒤 거기서 Export를 실행하세요",
     undoHint: "마지막 실행이 쓴 캡션을 되돌립니다",
     missingModels: (n) => `↓ 모델 ${n}개 없음`,
     missingModelsHint: (names) =>
@@ -460,6 +463,7 @@ const ko: Dict = {
     installKind: {
       "uv-tool": "install.sh가 만든 uv tool 환경입니다 — 여기서 업데이트합니다.",
       checkout: "저장소의 git 체크아웃에서 실행 중입니다.",
+      bundled: "이 패널을 띄운 앱에 함께 들어 있으며, 그 앱이 고정한 릴리스로 설치되어 있습니다.",
       other: "uv tool이 아닌 다른 방법으로 이 환경에 설치되었습니다.",
     },
     warning:
@@ -468,6 +472,7 @@ const ko: Dict = {
     updateTo: (tag) => `${tag}(으)로 업데이트`,
     upToDate: "이미 최신 릴리스입니다",
     nothingToDo: "설치할 것이 없습니다",
+    withHost: "본체 앱을 업데이트할 때 함께 받습니다",
     updating: "업데이트하는 중…",
     starting: "시작하는 중…",
     installedOk: "업데이트를 설치했습니다",

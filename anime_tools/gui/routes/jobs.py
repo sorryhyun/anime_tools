@@ -82,7 +82,11 @@ async def start_job(request: Request) -> dict[str, Any]:
     if ctx.space == D.TEMP_SPACE and stage.id == S.EXPORT_STAGE:
         # Export publishes the dataset to the trainer; the drop area is
         # scratch beside it, and shipping it is what it exists not to do.
-        raise HTTPException(400, "Export publishes the dataset, not the temp area")
+        raise HTTPException(
+            400,
+            "Export publishes the dataset, not the temp area: "
+            "move the temp images into the dataset first",
+        )
     if rel:
         # Refuse rather than silently run the batch: a stage with no
         # --path_pattern has nothing to narrow.

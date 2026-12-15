@@ -91,7 +91,7 @@ def check(*, force: bool = False, ttl: float = CACHE_TTL) -> dict[str, Any]:
         "url": U.RELEASES_URL,
         "install": kind,
         "can_update": refusal() is None,
-        "hint": U.INSTALL_HINTS.get(kind, ""),
+        "hint": U.install_hint(kind),
         "auto_check": auto_check(settings),
         "checked_at": None,
         "checked": False,
@@ -99,7 +99,10 @@ def check(*, force: bool = False, ttl: float = CACHE_TTL) -> dict[str, Any]:
     }
 
     entry = fresh
-    if force or (fresh is None and out["auto_check"]):
+    # A bundled install has no update of its own to find, so only "Check now"
+    # asks GitHub — for the note saying which release the host has yet to pin.
+    auto = out["auto_check"] and kind != "bundled"
+    if force or (fresh is None and auto):
         try:
             release = U.latest_release()
             entry = {
@@ -137,7 +140,7 @@ def refusal() -> str | None:
     if U.can_update():
         return None
     kind = U.install_kind()
-    return U.INSTALL_HINTS.get(kind) or kind
+    return U.install_hint(kind) or kind
 
 
 def steps(tag: str | None = None) -> list[Step]:

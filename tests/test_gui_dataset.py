@@ -946,3 +946,67 @@ def test_deleting_a_temp_image_takes_every_file_it_has(client, tmp_path):
     assert c.delete("/api/temp/file?rel=d/x.png").status_code == 400
     assert c.delete("/api/temp/file?rel=a.png").status_code == 400
     assert (home / "image_dataset" / "a.png").is_file()
+
+
+def test_moving_the_temp_area_carries_each_image_with_its_files(client, tmp_path):
+    c, home = client
+    temp = home / "workspace" / "_temp"
+    data = _png_bytes(tmp_path)
+    c.put("/api/temp/file?rel=d/x.png", content=data)
+    c.put("/api/temp/file?rel=d/x.txt", content=b"1girl")
+    c.put("/api/temp/file?rel=d/y.png", content=data)
+    c.put("/api/temp/file?rel=z.png", content=data)
+    c.put(
+        "/api/dataset/item",
+        json={"rel": "d/x.png", "kind": "master", "text": "solo", "space": "temp"},
+    )
+    resized = temp / "workspace" / "resized" / "d"
+    resized.mkdir(parents=True)
+    (resized / "x.png").write_bytes(data)
+    (resized / "x.txt").write_text("1girl, solo")
+    # An excluded image is not the dataset's to take: it stays behind.
+    r = c.post(
+        "/api/dataset/exclude", json={"rel": "z.png", "excluded": True, "space": "temp"}
+    )
+    assert r.status_code == 200, r.text
+
+    got = c.post("/api/temp/promote").json()
+    assert got == {"moved": ["d/x.png", "d/y.png"], "left": 1}
+    ws = home / "workspace"
+    assert (home / "image_dataset" / "d" / "x.txt").read_text() == "1girl"
+    assert (ws / "master" / "d" / "x.txt").read_text() == "solo"
+    assert (ws / "resized" / "d" / "x.txt").read_text() == "1girl, solo"
+    assert (ws / "resized" / "d" / "x.png").is_file()
+    assert {i["rel"] for i in c.get("/api/dataset").json()["items"]} == {
+        "a.png",
+        "sub/b.jpg",
+        "d/x.png",
+        "d/y.png",
+    }
+    assert [i["rel"] for i in c.get("/api/dataset?space=temp").json()["items"]] == [
+        "z.png"
+    ]
+    assert not any((temp / "workspace" / "resized").rglob("*.txt"))
+
+
+def test_moving_the_temp_area_refuses_a_name_the_dataset_holds(client, tmp_path):
+    c, home = client
+    data = _png_bytes(tmp_path)
+    c.put("/api/temp/file?rel=fresh.png", content=data)
+    # sub/b.jpg is in the dataset: b.png beside it is a same-stem pair.
+    c.put("/api/temp/file?rel=sub/b.png", content=data)
+    r = c.post("/api/temp/promote")
+    assert r.status_code == 400 and "sub/b.png" in r.json()["detail"]
+    # All or nothing: the image with a free name did not move either.
+    assert not (home / "image_dataset" / "fresh.png").exists()
+    assert c.get("/api/temp").json()["count"] == 2
+
+
+def test_moving_the_last_temp_image_clears_the_area(client, tmp_path):
+    c, home = client
+    c.put("/api/temp/file?rel=x.png", content=_png_bytes(tmp_path))
+    assert c.post("/api/temp/promote").json() == {"moved": ["x.png"], "left": 0}
+    assert not (home / "workspace" / "_temp").exists()
+    assert (home / "image_dataset" / "x.png").is_file()
+    # Nothing left to move is a 400, not an empty success.
+    assert c.post("/api/temp/promote").status_code == 400

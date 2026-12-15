@@ -49,6 +49,7 @@ def test_compare_versions(current, latest, want):
 def test_install_kind_reads_the_uv_receipt(tmp_path, monkeypatch):
     """A uv tool environment is the one shape this may rewrite, and
     ``uv-receipt.toml`` beside its ``pyvenv.cfg`` is what says so."""
+    monkeypatch.delenv(U.BUNDLED_ENV, raising=False)
     monkeypatch.setattr(U.sys, "prefix", str(tmp_path))
     assert U.install_kind() in ("checkout", "other")  # no receipt yet
     (tmp_path / "uv-receipt.toml").write_text("[tool]\n", encoding="utf-8")
@@ -64,6 +65,18 @@ def test_checkout_is_refused_with_its_own_hint(monkeypatch):
     assert not U.can_update()
     assert UP.refusal() == U.INSTALL_HINTS["checkout"]
     assert U.run_update("v9.9.9") == 2
+
+
+def test_a_bundled_install_updates_with_its_host(monkeypatch):
+    """The trainer launches the panel with :data:`U.BUNDLED_ENV` set: its copy is
+    the trainer's pin, so a newer release is a note naming the host, the button
+    is refused, and the hint says where the update comes from."""
+    monkeypatch.setenv(U.BUNDLED_ENV, "anima LoRA")
+    assert U.install_kind() == "bundled" and not U.can_update()
+    assert "anima LoRA" in UP.refusal()
+    state, note = U.update_status("0.21.0", "v0.22.0", "bundled")
+    assert state == U.AVAILABLE and "anima LoRA" in note and "v0.22.0" in note
+    assert U.update_status("0.22.0", "v0.22.0", "bundled") == (U.CURRENT, "")
 
 
 def test_update_argv_is_the_installers_command():
@@ -164,6 +177,17 @@ def test_auto_off_never_reaches_github(home, monkeypatch):
     assert out["latest"] == "" and out["status"] == U.UNKNOWN and not out["error"]
 
     # …but the button still can.
+    assert UP.check(force=True)["error"] == "no network here"
+
+
+def test_a_bundled_install_asks_github_only_when_told(home, monkeypatch):
+    """Nothing to install means nothing to look up on a page load: only "Check
+    now" goes out, for the note."""
+    monkeypatch.setenv(U.BUNDLED_ENV, "anima LoRA")
+    monkeypatch.setattr(U, "latest_release", _explode)
+    out = UP.check()
+    assert out["install"] == "bundled" and out["auto_check"] is True
+    assert not out["checked"] and not out["error"] and out["latest"] == ""
     assert UP.check(force=True)["error"] == "no network here"
 
 

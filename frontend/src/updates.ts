@@ -85,6 +85,9 @@ export function createUpdates(config: Config) {
 
   return {
     info,
+    /** The ☰ badge: a newer release this install can take. A bundled one takes
+        it from its host's update, so it is not called new here. */
+    ready: () => info()?.status === "available" && info()?.install !== "bundled",
     checking: () => checking() || info.loading,
     busy: up$.running,
     status: up$.status,

@@ -220,9 +220,10 @@ export interface ModelCatalog {
     tag, or a check that has never got through. */
 export type UpdateState = "current" | "available" | "ahead" | "unknown";
 
-/** Which of the three install shapes this server is running out of; only
-    `uv-tool` (what install.sh makes) may be rewritten from the panel. */
-export type InstallKind = "uv-tool" | "checkout" | "other";
+/** Which of the four install shapes this server is running out of; only
+    `uv-tool` (what install.sh makes) may be rewritten from the panel, and a
+    `bundled` one (the trainer's pinned copy) updates with its host. */
+export type InstallKind = "uv-tool" | "checkout" | "bundled" | "other";
 
 export interface UpdateInfo {
   current: string;

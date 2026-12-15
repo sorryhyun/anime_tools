@@ -46,9 +46,11 @@ export function SettingsUpdate(props: {
       ? t().update.updating
       : canUpdate()
         ? t().update.updateTo(latest())
-        : state() === "current"
-          ? t().update.upToDate
-          : t().update.nothingToDo;
+        : props.info?.install === "bundled" && state() === "available"
+          ? t().update.withHost
+          : state() === "current"
+            ? t().update.upToDate
+            : t().update.nothingToDo;
 
   return (
     <SettingsShell

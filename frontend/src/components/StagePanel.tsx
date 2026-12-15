@@ -39,6 +39,10 @@ export function StagePanel(props: {
   /** Why Undo is off, or "" when it is on. */
   undoBlocked: string;
   onCancel: () => void;
+  /** Export over the temp area: Export publishes the dataset, so the run
+      buttons give way to one that moves the drop area into it. */
+  promote?: boolean;
+  onPromote: () => void;
   /** Titles of the catalog models this stage needs that are not installed --
       the bar warns before a Run stalls on a first-use fetch. */
   missingModels?: string[];
@@ -88,24 +92,38 @@ export function StagePanel(props: {
           <HelpToggle open={props.help} warn={!!cur()?.notes} onToggle={props.onHelp} />
           <span class="sp" />
 
-          <Show when={scoped()}>
+          <Show
+            when={!props.promote}
+            fallback={
+              <button
+                class="primary"
+                disabled={props.busy || !!props.locked}
+                title={t().stage.promoteHint}
+                onClick={props.onPromote}
+              >
+                {t().stage.promote}
+              </button>
+            }
+          >
+            <Show when={scoped()}>
+              <button
+                class="primary"
+                disabled={off() || noImage()}
+                title={aim()}
+                onClick={() => props.onRun(props.rel ?? null)}
+              >
+                {t().stage.run}
+              </button>
+            </Show>
             <button
-              class="primary"
-              disabled={off() || noImage()}
-              title={aim()}
-              onClick={() => props.onRun(props.rel ?? null)}
+              classList={{ primary: !scoped() }}
+              disabled={off()}
+              title={t().stage.batchHint}
+              onClick={() => props.onRun(null)}
             >
-              {t().stage.run}
+              {scoped() ? t().stage.runBatch : t().stage.run}
             </button>
           </Show>
-          <button
-            classList={{ primary: !scoped() }}
-            disabled={off()}
-            title={t().stage.batchHint}
-            onClick={() => props.onRun(null)}
-          >
-            {scoped() ? t().stage.runBatch : t().stage.run}
-          </button>
 
           {/* One button, two jobs: nothing to undo while something is running,
               and a long pass has to stay stoppable. */}

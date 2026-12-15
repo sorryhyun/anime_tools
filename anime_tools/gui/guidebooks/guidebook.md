@@ -514,6 +514,14 @@ change one. See [`docs/masking.md`](../../../docs/masking.md).
 Reads the workspace. Writes `(export_target_dir)/` — and, for a revised master,
 `(source_dir)/`.
 
+Export publishes the dataset, never the temp area (images dragged onto the window, kept in
+`workspace/_temp/`). While the sidebar is on the temp area, Export's run button is
+**Move to dataset** instead: it moves every temp image that is not excluded into the dataset at the
+same relative path, with its captions (master and revised, with their history and variants), mask and
+OCR sidecar, then opens the dataset on the first one moved; run Export from there. An image whose
+name the dataset folder already holds (any extension) stops the whole move until it is renamed or
+deleted in the temp area, and excluded images stay behind.
+
 The only stage that writes outside the workspace. It publishes six artifact kinds — image,
 revised caption, variants sidecar, mask, revised master, caption index (plus a layout-JSON
 caption when **Caption format** asks for one) — each decided on

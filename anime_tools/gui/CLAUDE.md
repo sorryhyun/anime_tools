@@ -99,7 +99,11 @@ other key, so the saved forms (`FORM_VALUES_KEY`) and the update cache stay the 
   curation home of its own. A job over it runs *in* it (cwd and `ANIME_TOOLS_HOME`, with the
   weights pinned back to the real `models_dir`), so unbound home-relative defaults (OCR tree,
   exclusion ledger) land inside it; what is bound is spelled absolute, the Settings pattern is
-  dropped, `Job.space` is what its report is read back against, and Export is refused.
+  dropped, `Job.space` is what its report is read back against, and Export is refused — its
+  button becomes **Move to dataset**, `POST /api/temp/promote` (`promote_temp`): every
+  non-excluded image moves to the same rel under the dataset roots with the files
+  `delete_temp_image` would delete, less the reports; all or nothing on a stem clash, 409
+  while any job runs, and the drop area is cleared once no image is left in it.
   `/api/temp` counts it, `PUT /api/temp/file` takes one dropped file as the raw body (with
   `unique`, a taken stem lands as `{stem}_1`, `{stem}_2`, … and the answer says where),
   `DELETE /api/temp/file` deletes one image and every file the drop area made of it, and
@@ -197,7 +201,9 @@ other key, so the saved forms (`FORM_VALUES_KEY`) and the update cache stay the 
   instead of dying inside a `<dialog>`. The `translator` agent owns keeping the four in step.
 - `updates.py` is the Update pane's half of `anime_tools/update.py` (which owns what an update
   *is*): `GET /api/update` answers the version row — installed (`/api/info`'s `version`), the latest
-  release, their ordering, the notes, and which of the three install shapes this is — and
+  release, their ordering, the notes, and which of the four install shapes this is (`bundled` is
+  the trainer's pinned copy, named by `update.BUNDLED_ENV` in the launch env: its newer release is a
+  note rather than the ☰ badge, and it asks GitHub only on "Check now") — and
   `POST /api/update/run {version}` starts it as `update:<tag>`, one `python -m anime_tools.update`
   step in the same single job slot the stages and downloads share. GitHub's answer is cached six
   hours in the settings file (`update_check`), and the network is touched only on `?force=true`

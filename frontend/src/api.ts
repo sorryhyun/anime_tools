@@ -150,6 +150,10 @@ export const api = {
       { method: "DELETE" },
     ),
   clearTemp: () => req<{ removed: number }>("/api/temp", { method: "DELETE" }),
+  /** Move the drop area's images, with everything made of them, into the
+      dataset; `left` counts the excluded ones that stayed. */
+  promoteTemp: () =>
+    req<{ moved: string[]; left: number }>("/api/temp/promote", { method: "POST" }),
 };
 
 /** Any thrown error as a failed status line. */

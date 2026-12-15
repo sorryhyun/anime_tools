@@ -92,7 +92,7 @@ export default function App() {
         onGuide={() => layout.setGuideOpen(true)}
         downloading={downloads.busy()}
         missingModels={(config.models()?.models ?? []).filter((m) => !m.installed).length}
-        updateReady={updates.info()?.status === "available"}
+        updateReady={updates.ready()}
         onSettings={config.openSettings}
       />
 
@@ -194,6 +194,8 @@ export default function App() {
           onUndo={runner.undo}
           undoBlocked={runner.undoBlocked()}
           onCancel={runner.cancel}
+          promote={dataset.space() === "temp" && stages.cur()?.id === "export"}
+          onPromote={() => void temp.promote()}
           missingModels={stages.missingModels().map((m) => m.title)}
           onSettings={() => config.openSettings("models")}
           help={layout.helpOpen("stage")}

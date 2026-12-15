@@ -368,6 +368,9 @@ const zh: Dict = {
     aim: (rel) => `仅 ${rel}`,
     noImage: "请先在侧栏选择一张图片",
     batchHint: "设置里 path_pattern 匹配到的每一张图片",
+    promote: "移入数据集",
+    promoteHint:
+      "Export 导出的是数据集，不导出临时区。先把临时区的图片及其标注、蒙版和 OCR 移入数据集，再在那里运行 Export",
     undoHint: "把上一次运行写下的标注放回去",
     missingModels: (n) => `↓ 缺 ${n} 个模型`,
     missingModelsHint: (names) =>
@@ -447,6 +450,7 @@ const zh: Dict = {
     installKind: {
       "uv-tool": "由 install.sh 装成独立的 uv tool 环境 — 可从这里更新。",
       checkout: "正运行在仓库的 git 检出目录中。",
+      bundled: "随启动本面板的应用一起附带，版本是该应用锁定的发布版。",
       other: "由 uv tool 以外的方式装进这个环境。",
     },
     warning:
@@ -455,6 +459,7 @@ const zh: Dict = {
     updateTo: (tag) => `更新到 ${tag}`,
     upToDate: "已经是最新发行版",
     nothingToDo: "没有可安装的内容",
+    withHost: "随主程序的更新一起到来",
     updating: "更新中…",
     starting: "开始中…",
     installedOk: "更新已安装",

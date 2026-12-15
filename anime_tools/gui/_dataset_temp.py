@@ -24,6 +24,7 @@ from anime_tools.gui._dataset_roots import (
     _rel_key,
     excluded_entries,
     excluded_trees,
+    owned,
     reachable,
     rel_to_home,
 )
@@ -170,6 +171,78 @@ def delete_temp_image(rel_str: str, report_root: str) -> dict[str, Any]:
     if entry is not None:
         write_entries(trees.excluded, entries)
     return {"rel": key, "removed": removed, "count": temp_summary()["count"]}
+
+
+def _carried_files(temp: Roots, dataset: Roots, rel: Path) -> list[tuple[Path, Path]]:
+    """``[(drop-area path, dataset path)]`` for every file the drop area holds of
+    one image: the source image and its caption, the master overlay, and what
+    :func:`~anime_tools.exclude.artifacts` lists (the resized copy with its
+    caption ladder, the mask, the OCR sidecar) — the files
+    :func:`delete_temp_image` deletes, less the reports. Only files that exist."""
+    pairs = [(temp.src / rel, dataset.src / rel)]
+    caption = rel.with_suffix(".txt")
+    for a, b in ((temp.src, dataset.src), (temp.master, dataset.master)):
+        for path_of in (lambda p: p, history_sidecar_path, variants_sidecar_path):
+            pairs.append((path_of(a / caption), path_of(b / caption)))
+    into = excluded_trees(dataset)
+    for slot, path in artifacts(excluded_trees(temp), rel.as_posix()):
+        tree, _, sub = slot.partition("/")
+        pairs.append((path, into.live(tree) / sub))
+    return [(a, b) for a, b in pairs if a.is_file()]
+
+
+def promote_temp(dataset: Roots) -> dict[str, Any]:
+    """Move the drop area's images into the dataset — the temp mode's step in
+    place of Export, which publishes the dataset and so refuses the drop area.
+
+    Each image lands at the rel it had in the drop area, under the dataset's
+    roots, with every file the drop area made of it (:func:`_carried_files`), so
+    the captions curated here open there as they were left. All or nothing: an
+    image whose stem the dataset folder already holds (any extension, any case —
+    the stages refuse a same-stem pair, and an overwrite would lose a caption)
+    refuses the whole move, naming the clashes. Excluded images stay behind.
+    When none are left the drop area is cleared, the runs' reports with it: their
+    undo rows name files that are no longer there.
+    """
+    temp = temp_roots()
+    excluded = excluded_entries(temp)
+    images = glob_images_pathlib(temp.src, recursive=True) if temp.src.is_dir() else []
+    rels = sorted(
+        rel
+        for rel in (p.relative_to(temp.src) for p in images)
+        if rel.as_posix() not in excluded
+    )
+    if not rels:
+        raise DatasetError("the temp area holds no image to move")
+    for name in ("src", "master", "dst", "masks"):
+        root = getattr(dataset, name)
+        if not root.is_dir() and not owned(root):
+            raise DatasetError(f"the dataset's {name} root is missing: {rel_to_home(root)}")
+
+    plan: list[tuple[Path, list[tuple[Path, Path]]]] = []
+    clashes: list[str] = []
+    for rel in rels:
+        pairs = _carried_files(temp, dataset, rel)
+        taken = _free_stem(dataset.src / rel.parent, rel.stem) != rel.stem
+        if taken or any(b.exists() for _, b in pairs):
+            clashes.append(rel.as_posix())
+        else:
+            plan.append((rel, pairs))
+    if clashes:
+        more = f" (+{len(clashes) - 5} more)" if len(clashes) > 5 else ""
+        raise DatasetError(
+            f"{len(clashes)} image(s) already in the dataset under the same name: "
+            f"{', '.join(clashes[:5])}{more}; rename or delete them in the temp area first"
+        )
+
+    for _, pairs in plan:
+        for a, b in pairs:
+            b.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(a, b)
+    left = len(images) - len(rels)  # the excluded ones
+    if not left:
+        clear_temp()
+    return {"moved": [rel.as_posix() for rel, _ in plan], "left": left}
 
 
 def clear_temp() -> dict[str, Any]:
