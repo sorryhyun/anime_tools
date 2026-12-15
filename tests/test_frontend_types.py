@@ -119,8 +119,13 @@ def test_the_update_unions_are_the_update_modules():
         U.AHEAD,
         U.UNKNOWN,
     }
-    # `install_kind` answers one of these three; only the first may be rewritten.
-    assert set(_string_union(src, "InstallKind")) == {"uv-tool", "checkout", "other"}
+    # `install_kind` answers one of these four; only the first may be rewritten.
+    assert set(_string_union(src, "InstallKind")) == {
+        "uv-tool",
+        "checkout",
+        "bundled",
+        "other",
+    }
     assert U.install_kind() in _string_union(src, "InstallKind")
 
 

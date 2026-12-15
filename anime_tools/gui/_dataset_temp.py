@@ -217,7 +217,9 @@ def promote_temp(dataset: Roots) -> dict[str, Any]:
     for name in ("src", "master", "dst", "masks"):
         root = getattr(dataset, name)
         if not root.is_dir() and not owned(root):
-            raise DatasetError(f"the dataset's {name} root is missing: {rel_to_home(root)}")
+            raise DatasetError(
+                f"the dataset's {name} root is missing: {rel_to_home(root)}"
+            )
 
     plan: list[tuple[Path, list[tuple[Path, Path]]]] = []
     clashes: list[str] = []
