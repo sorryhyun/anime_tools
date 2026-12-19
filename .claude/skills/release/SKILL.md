@@ -1,8 +1,8 @@
 ---
 name: release
 description: Cutting an anime_tools release — version bump, annotated tag, what release.yml
-builds and attaches, how install.sh resolves a version, what CI checks before it. Load when asked
-to release, bump the version, or debug the installer or the release workflow.
+  builds and attaches, how install.sh resolves a version, what CI checks before it. Load when asked
+  to release, bump the version, or debug the installer or the release workflow.
 ---
 
 # Releasing

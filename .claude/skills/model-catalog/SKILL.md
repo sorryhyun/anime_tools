@@ -1,9 +1,9 @@
 ---
 name: model-catalog
 description: The model catalog (anime_tools/downloads/) — every checkpoint's repo, files,
-destination and installed probe; derived rows that build (the English tag CSV); the rule
-that loaders import their paths from here. Load before adding a weight, moving one, changing a
-loader's default path, or touching the GUI Models pane.
+  destination and installed probe; derived rows that build (the English tag CSV); the rule
+  that loaders import their paths from here. Load before adding a weight, moving one, changing a
+  loader's default path, or touching the GUI Models pane.
 ---
 
 # The model catalog

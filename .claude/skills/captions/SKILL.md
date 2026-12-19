@@ -1,9 +1,9 @@
 ---
 name: captions
 description: Caption pipeline — position-clause grammar (never hand-split a caption), text
-clauses and quoted lines, autotag modes, position-clause v2 rewrite rules and gates, tag-group
-drops, and how the trainer wraps these stages. Load before parsing/editing captions or caption
-code, running autotag / position / correct, or touching anime_tools/captions/ or stages/.
+  clauses and quoted lines, autotag modes, position-clause v2 rewrite rules and gates, tag-group
+  drops, and how the trainer wraps these stages. Load before parsing/editing captions or caption
+  code, running autotag / position / correct, or touching anime_tools/captions/ or stages/.
 ---
 
 # Caption pipeline: grammar, autotag, position clauses

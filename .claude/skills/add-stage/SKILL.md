@@ -1,8 +1,8 @@
 ---
 name: add-stage
 description: Checklist for adding a pipeline stage (or a flag to one) — request dataclass, runner,
-CLI shell, registry row, GUI binding maps, frontend labels, the tests that pin the surface.
-Load before creating a stage, renaming a flag, or wiring a new knob into the GUI.
+  CLI shell, registry row, GUI binding maps, frontend labels, the tests that pin the surface.
+  Load before creating a stage, renaming a flag, or wiring a new knob into the GUI.
 ---
 
 # Adding a stage
