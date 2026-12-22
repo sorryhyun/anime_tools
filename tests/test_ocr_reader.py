@@ -207,9 +207,14 @@ def test_crop_box_returns_the_padded_window_or_none():
 
 def test_the_reader_rows_land_where_the_loader_looks(home):
     by = DL.by_id()
+    v12 = by["ocr_reader_18_v1_2"]
+    assert v12.dest == home / "models" / "paddleocr_vl_1.8_manga_ft_v1_2"
+    assert v12.subfolder == "v1.2" and v12.revision
+    assert v12.files == DL.OCR_READER_18_FILES
     v11 = by["ocr_reader_18_v1_1"]
     assert v11.dest == home / "models" / "paddleocr_vl_1.8_manga_ft_v1_1"
-    assert v11.subfolder == "v1.1" and v11.revision
+    assert v11.subfolder == "v1.1" and v11.revision != v12.revision
+    assert v11.stages == ()
     assert v11.files == DL.OCR_READER_18_FILES
     assert (
         by["ocr_reader_18_v1"].dest == home / "models" / "paddleocr_vl_1.8_manga_ft_v1"
@@ -237,13 +242,14 @@ def test_the_reader_rows_land_where_the_loader_looks(home):
     }
     assert "model.safetensors" in by["vl16_base"].files
     # The OCR stage reads every box with the default (2026-09-07, no other reader),
-    # so the stage bar warns for its row before a run; 1.8-v1.1 is one merged dir, so the
+    # so the stage bar warns for its row before a run; 1.8-v1.2 is one merged dir, so the
     # 1.6 base is only the opt-in readers'. All sit in the ocr pack.
-    assert by["ocr_reader_18_v1_1"].stages == ("ocr",)
+    assert by["ocr_reader_18_v1_2"].stages == ("ocr",)
     assert by["vl16_base"].stages == () and by["ocr_reader"].stages == ()
     assert by["vl16_base"].pack == by["ocr_reader"].pack == "ocr"
     assert (
-        by["ocr_reader_18_v1_1"].pack
+        by["ocr_reader_18_v1_2"].pack
+        == by["ocr_reader_18_v1_1"].pack
         == by["ocr_reader_18_v1"].pack
         == by["ocr_reader_18_v1_preview"].pack
         == "ocr"
@@ -251,7 +257,7 @@ def test_the_reader_rows_land_where_the_loader_looks(home):
 
 
 def test_load_without_weights_names_the_row(home):
-    with pytest.raises(reader.OcrReaderWeightsMissing, match=r"ocr_reader_18_v1_1\b"):
+    with pytest.raises(reader.OcrReaderWeightsMissing, match=r"ocr_reader_18_v1_2\b"):
         reader.OcrReader.load(fetch=False)
     # a 1.6 reader names its base first
     with pytest.raises(reader.OcrReaderWeightsMissing, match="ocr_reader"):
@@ -316,6 +322,7 @@ def test_the_opt_in_rows_install_beside_the_default(home):
         assert row.revision != by["ocr_reader"].revision
         assert row.files == files and row.pack == "ocr"
     assert reader.READER_VERSIONS == (
+        "1.8-v1.2",
         "1.8-v1.1",
         "1.8-v1",
         "1.8-v1-preview",
@@ -324,8 +331,13 @@ def test_the_opt_in_rows_install_beside_the_default(home):
         "v7",
         "v6",
     )
-    assert reader.DEFAULT_VERSION == "1.8-v1.1"
-    assert reader.MERGED_VERSIONS == {"1.8-v1.1", "1.8-v1", "1.8-v1-preview"}
+    assert reader.DEFAULT_VERSION == "1.8-v1.2"
+    assert reader.MERGED_VERSIONS == {
+        "1.8-v1.2",
+        "1.8-v1.1",
+        "1.8-v1",
+        "1.8-v1-preview",
+    }
     assert by["ocr_reader_18_v1"].dest != by["ocr_reader"].dest
     with pytest.raises(ValueError, match="unknown reader version"):
         reader.OcrReader.load(fetch=False, version="v10")

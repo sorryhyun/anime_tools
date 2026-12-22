@@ -949,9 +949,9 @@ class OcrRequest(StageRequest):
     vl_reader: str = arg(
         OCR_READER_DEFAULT,
         choices=OCR_READER_VERSIONS,
-        help="Which manga VL reader: 1.8-v1.1 (PaddleOCR-VL-1.8 with 20 % of its MLP "
+        help="Which manga VL reader: 1.8-v1.2 (PaddleOCR-VL-1.8 with 20 % of its MLP "
         "units cut, detector boxes on 4 px-margin crops; its furigana markup is dropped "
-        "from the text), the opt-in 1.8-v1 (the reader of 0.20.x), "
+        "from the text), the opt-in 1.8-v1.1 (the reader of 0.21.x), 1.8-v1 (the reader of 0.20.x), "
         "1.8-v1-preview (the reader of 0.19.x), v8 (the same crops on PaddleOCR-VL-1.6; the reader "
         "of 0.18.x), v8_preview (the reader of 0.17.x, keeps more trailing hearts on "
         "doujin SFX), v7 (the reader of 0.14.0 to 0.16.x) or v6 (a 0.12 margin; the "

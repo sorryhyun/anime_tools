@@ -185,18 +185,44 @@ def catalog() -> tuple[Asset, ...]:
             "joins stays in the hub cache.",
         ),
         Asset(
+            id="ocr_reader_18_v1_2",
+            pack="ocr",
+            title="Manga OCR reader 1.8-v1.2 (PaddleOCR-VL-1.8, MLP cut 20 %, fine-tuned and merged)",
+            # w20tr_1222_0012 ep3: 1.8-v1.1's model and task, 311 more tokens, labels of 2026-12-22
+            repo=_VL18_READERS,
+            subfolder="v1.2",
+            files=OCR_READER_18_FILES,
+            revision="aa02d929340476d1b5487b0b6304fd5756fe7f59",
+            dest=resolve_path("models/paddleocr_vl_1.8_manga_ft_v1_2"),
+            used_by="OCR text (the manga VL reader; anime_tools.ocr.reader)",
+            stages=("ocr",),
+            notes="1.6 GB, Apache-2.0, one model dir: PaddleOCR-VL-1.8 with 20 % of "
+            "every layer's MLP units removed (818 M parameters), a tower LoRA and a "
+            "decoder LoRA merged in, and 1,053 tokens of its own (<rt> / </rt>, ♡, 💢 and "
+            "1,049 characters the base spells in bytes). Reads every box the detector "
+            "finds — balloon speech, hearts, small kana and the hand-lettered "
+            "onomatopoeia a print recognizer garbles; a crop reader, not a detector. "
+            "Reads the main text of a box cut with a 4 px margin, JA, KO and ZH, with a "
+            "block's line breaks as \\n and furigana as <rt> markup (stripped unless "
+            "asked for), at a 28,224 px floor. Against 1.8-v1.1 on the same crops: "
+            "JMangaBench_Hard 94.84 (94.16), JMangaBench_Read 97.74 (97.46), COO SFX "
+            "82.1 % (82.4 %), COO speech 95.1 % (95.5 %), doujin SFX 437 / 593 (431), "
+            "KO 34 / 48 (34), ZH 35 / 50 (36).",
+        ),
+        Asset(
             id="ocr_reader_18_v1_1",
             pack="ocr",
-            title="Manga OCR reader 1.8-v1.1 (PaddleOCR-VL-1.8, MLP cut 20 %, fine-tuned and merged)",
+            title="Manga OCR reader 1.8-v1.1 (the reader of 0.21.x)",
             # w20lr_1212_1829 ep3: the 20 % MLP cut of 1.8, labels of 2026-12-12
             repo=_VL18_READERS,
             subfolder="v1.1",
             files=OCR_READER_18_FILES,
             revision="d04f037e7e819ede900b341b611a8eb20ba66c0b",
             dest=resolve_path("models/paddleocr_vl_1.8_manga_ft_v1_1"),
-            used_by="OCR text (the manga VL reader; anime_tools.ocr.reader)",
-            stages=("ocr",),
-            notes="1.6 GB, Apache-2.0, one model dir: PaddleOCR-VL-1.8 with 20 % of "
+            used_by="OCR text with --vl_reader 1.8-v1.1 (anime_tools.ocr.reader)",
+            stages=(),
+            notes="Opt-in: 1.6 GB, fetched on first use of --vl_reader 1.8-v1.1. Apache-2.0, "
+            "one model dir: PaddleOCR-VL-1.8 with 20 % of "
             "every layer's MLP units removed (818 M parameters), a tower LoRA and a "
             "decoder LoRA merged in, and 742 tokens of its own (<rt> / </rt>, ♡, 💢 and "
             "738 characters the base spells in bytes). Reads every box the detector "
