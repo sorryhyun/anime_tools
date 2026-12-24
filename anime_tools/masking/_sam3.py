@@ -1,4 +1,4 @@
-"""The one SAM3 entry point: model + processor construction, and the two shims
+"""The one SAM3 entry point: model + processor construction, and the shims
 ``import sam3`` needs. What a *prompt* is — the subject's text prompt, the learned
 soft prompt, the two flags' help — is :mod:`_prompts`, which importing this module
 must not be the only way to reach: this one aliases ``np.bool`` on import.
@@ -15,6 +15,10 @@ falls back to skimage on CPU, so the image model never calls it; :func:`stub_edt
 pre-seeds that one module with a stand-in that refuses to run. It stubs the *sam3*
 module, never ``triton`` itself: torch guards its own ``import triton`` and would take a
 fake one for the real thing.
+
+**The TorchScript shim runs at the sam3 import**: ``sam3.model.box_ops`` decorates two
+functions with ``torch.jit.script``, which torch 2.16 removed;
+:func:`shim_torch_jit_script` puts back one that returns what it is given.
 
 **The off-CUDA shim runs at the model build**: the image model's builder honours
 ``device`` only when it is ``"cuda"``, and two of its constant caches are built on a
@@ -67,6 +71,21 @@ def stub_edt_kernel() -> bool:
     module.edt_triton = edt_triton  # type: ignore[attr-defined]
     module.__anime_tools_stub__ = True  # type: ignore[attr-defined]
     sys.modules[EDT_MODULE] = module
+    return True
+
+
+def shim_torch_jit_script() -> bool:
+    """Give a torch without ``torch.jit.script`` one that returns its argument, so what
+    sam3 scripts runs as the plain Python it is. Returns whether it was installed."""
+    import torch
+
+    if hasattr(torch.jit, "script"):
+        return False
+
+    def script(obj, *args, **kwargs):
+        return obj
+
+    torch.jit.script = script  # type: ignore[attr-defined]
     return True
 
 
@@ -220,6 +239,7 @@ def load_sam3(
         return loaded
 
     stub_edt_kernel()
+    shim_torch_jit_script()
     from sam3.model_builder import build_sam3_image_model
 
     shim_sam3_off_cuda(device)
@@ -273,6 +293,7 @@ def make_processor(model, confidence_threshold: float | None = None):
     without paying for the weights again.
     """
     stub_edt_kernel()
+    shim_torch_jit_script()
     from sam3.model.sam3_image_processor import Sam3Processor
 
     # The processor's own default is a literal "cuda"; follow the weights instead.

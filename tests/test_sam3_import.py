@@ -58,6 +58,8 @@ def test_a_real_triton_is_never_shadowed(monkeypatch):
 
 def test_the_cpu_shim_moves_the_build_time_caches_off_cuda(monkeypatch):
     _sam3.stub_edt_kernel()  # a Mac cannot import sam3 without it
+    pytest.importorskip("torch")
+    _sam3.shim_torch_jit_script()  # nor torch 2.16 without this
     pytest.importorskip("sam3")
     import torch
     from sam3.model.decoder import TransformerDecoder
@@ -85,3 +87,18 @@ def test_the_cpu_shim_moves_the_build_time_caches_off_cuda(monkeypatch):
 
     # Pinning is for host→CUDA copies; without CUDA it hands the tensor back.
     assert x.pin_memory() is x
+
+
+def test_sam3_box_ops_run_without_torch_jit_script(monkeypatch):
+    torch = pytest.importorskip("torch")
+    # Set, then deleted: monkeypatch takes the shim off again on any torch.
+    monkeypatch.setattr(torch.jit, "script", None, raising=False)
+    monkeypatch.delattr(torch.jit, "script")
+    assert _sam3.shim_torch_jit_script() is True
+    assert _sam3.shim_torch_jit_script() is False, "installed twice"
+
+    @torch.jit.script
+    def area(box):
+        return box[2] * box[3]
+
+    assert area((0, 0, 2, 3)) == 6
