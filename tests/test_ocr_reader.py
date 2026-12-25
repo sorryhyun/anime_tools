@@ -276,13 +276,20 @@ def test_token_confidence_averages_the_kept_tokens_and_stops_at_eos():
     assert reader.token_confidence([5, 6], [], {2, 0}) == ([5, 6], 0.0)
 
 
-def test_vl_notices_drop_and_other_warnings_print(capfd) -> None:
+def test_vl_notices_drop_and_other_warnings_print(capfd, monkeypatch) -> None:
+    import logging
+    import sys
+
     pytest.importorskip("transformers")
     from transformers.utils import logging as hf_logging
 
     from anime_tools.ocr.reader import _without_vl_notices
 
     log = hf_logging.get_logger("transformers.modeling_rope_utils")
+    # its handler holds the stderr of whichever test imported transformers first
+    for h in logging.getLogger("transformers").handlers:
+        if type(h) is logging.StreamHandler:  # not pytest's own, a subclass
+            monkeypatch.setattr(h, "stream", sys.stderr)
     with _without_vl_notices():
         log.warning("Unrecognized keys in `rope_parameters` for this load")
         log.warning("Some weights were not initialized")
