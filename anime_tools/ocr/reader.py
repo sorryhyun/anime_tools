@@ -157,8 +157,27 @@ TIGHT_PAD_PX = 4
 """The margin of v7: min(0.12 · long side, 0.3 · short side, 4 px). Its training crops were detector boxes cut this way; the 12 % margin pulls a
 neighbouring line into a quarter of the COO SFX crops."""
 
-DEFAULT_ATTN = "sdpa"
-"""The attention implementation :meth:`OcrReader.load` asks transformers for."""
+FLASH_ATTN = {"vision_config": "flash_attention_2", "text_config": "sdpa"}
+"""The tower on FlashAttention 2, every crop of a batch in one call (``sdpa`` runs it crop
+by crop); the LM on ``sdpa``. The LM decodes left-padded batches, which its flash path
+unpads at every step: 817 balloons in 28.6 s with both on flash, 23.7 with the tower alone
+(bs 32, an RTX 5070 Ti, 2026-12-25)."""
+
+
+def resolve_attn(device: str) -> str | dict[str, str]:
+    """The attention implementation :meth:`OcrReader.load` takes when none is named:
+    :data:`FLASH_ATTN` on a CUDA device whose environment has a FlashAttention that
+    imports, ``"sdpa"`` everywhere else."""
+    if not str(device).startswith("cuda"):
+        return "sdpa"
+    try:
+        import flash_attn  # noqa: F401
+        from transformers.utils import is_flash_attn_2_available
+
+        return dict(FLASH_ATTN) if is_flash_attn_2_available() else "sdpa"
+    except Exception:  # noqa: BLE001 - a wheel built for another torch fails its own way
+        return "sdpa"
+
 
 IGNORE_INDEX = -100
 """The label of a position that is not scored (the prompt, the image, padding):
@@ -546,7 +565,7 @@ class OcrReader:
     batch_size: int = 16
     min_edge: int = 28
     version: str = DEFAULT_VERSION
-    attn: str = DEFAULT_ATTN
+    attn: str | dict[str, str] = "sdpa"
     stream: str = "bf16"
     merge: bool = True
     fold_hearts: bool = False
@@ -563,7 +582,7 @@ class OcrReader:
         batch_size: int = 16,
         fetch: bool = True,
         version: str = DEFAULT_VERSION,
-        attn: str = DEFAULT_ATTN,
+        attn: str | dict[str, str] | None = None,
         stream: str = "bf16",
         merge: bool = True,
         fold_hearts: bool | None = None,
@@ -595,8 +614,10 @@ class OcrReader:
         37,632) and for the 1.6 readers the base's 112,896. ``few_left`` (kept as
         :attr:`few_left`, 0 = off): see :data:`FEW_LEFT`.
         ``attn`` is the attention implementation transformers loads the model
-        with (``"sdpa"``, ``"flash_attention_2"``, ``"eager"``), kept as
-        :attr:`attn`.
+        with (``"flash_attention_2"``, ``"sdpa"``, ``"eager"``), kept as
+        :attr:`attn`, or a dict that names one for ``vision_config`` and for
+        ``text_config``; ``None`` is :data:`FLASH_ATTN` where FlashAttention is
+        installed, else ``"sdpa"`` (:func:`resolve_attn`).
 
         ``fold_hearts`` (kept as :attr:`fold_hearts`): every read's hearts as
         ``♡`` (:data:`HEART_FOLD`). ``None`` folds only for a reader without a
@@ -622,6 +643,7 @@ class OcrReader:
         row = _CATALOG_ROW[version]
         merged = version in MERGED_VERSIONS
         device = resolve_device(device)
+        attn = attn or resolve_attn(device)
         adapter = Path(adapter_dir) if adapter_dir else _ensure(row, fetch)
         need = (
             OCR_READER_18_FILES
@@ -960,10 +982,10 @@ class OcrReader:
 
 __all__ = [
     "CROP_PAD",
-    "DEFAULT_ATTN",
     "DEFAULT_VERSION",
     "ELLIPSIS",
     "FEW_LEFT",
+    "FLASH_ATTN",
     "HEART_FOLD",
     "IGNORE_INDEX",
     "LATIN_GLYPH_AREA",
@@ -988,6 +1010,7 @@ __all__ = [
     "length_cap",
     "normalize_read",
     "pad_box",
+    "resolve_attn",
     "strip_rt",
     "tight_pad_box",
     "token_confidence",

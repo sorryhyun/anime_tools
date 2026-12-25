@@ -420,11 +420,20 @@ def test_a_page_read_cuts_through_the_readers_crop(monkeypatch):
         r.read_boxes_scored(bgr, [(10, 10, 110, 60)], 0.2)
 
 
-def test_load_takes_the_attention_implementation():
-    import inspect
+def test_the_attention_is_flash_attention_with_sdpa_as_the_fallback(monkeypatch):
+    import sys
+    import types
 
-    assert inspect.signature(reader.OcrReader.load).parameters["attn"].default == "sdpa"
-    assert _bare(attn="flash_attention_2").attn == "flash_attention_2"
+    import transformers.utils
+
+    monkeypatch.setitem(sys.modules, "flash_attn", types.ModuleType("flash_attn"))
+    monkeypatch.setattr(
+        transformers.utils, "is_flash_attn_2_available", lambda: True, raising=False
+    )
+    assert reader.resolve_attn("cuda") == reader.FLASH_ATTN
+    assert reader.resolve_attn("cpu") == reader.resolve_attn("mps") == "sdpa"
+    monkeypatch.setitem(sys.modules, "flash_attn", None)  # an import that raises
+    assert reader.resolve_attn("cuda:0") == "sdpa"
 
 
 class _CharTok:
