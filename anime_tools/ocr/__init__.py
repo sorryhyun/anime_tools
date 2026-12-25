@@ -19,6 +19,8 @@ hand-lettered onomatopoeia, hearts and small kana natively — is
 :mod:`anime_tools.ocr.reader` (``OcrReader``, exported here lazily so this
 package still imports without torch); it reads crops another detector boxed,
 never pages.
+:mod:`anime_tools.ocr.fast_reader` (``FastReader``) is the same reader for bulk reads, some
+hundreds of crops and up: larger batches and a compiled decode step.
 :mod:`anime_tools.ocr.reread` is the seam: :class:`~anime_tools.ocr.reread.RereadEngine`
 runs every box (and, with a text mask, the mask's uncovered components) through
 the reader, and what the OCR stage writes is what came back.
@@ -37,6 +39,7 @@ __all__ = [
     "AnimeTextDetector",
     "AnimeTextWeightsMissing",
     "Detector",
+    "FastReader",
     "OcrEngine",
     "OcrReader",
     "RereadEngine",
@@ -44,7 +47,11 @@ __all__ = [
     "reading_order",
 ]
 
-_LAZY = {"OcrReader": "reader", "RereadEngine": "reread"}
+_LAZY = {
+    "FastReader": "fast_reader",
+    "OcrReader": "reader",
+    "RereadEngine": "reread",
+}
 
 
 def __getattr__(name: str):
