@@ -186,10 +186,10 @@ class FastReader(OcrReader):
             **{self._kv: self._slots(keys, values, at)},
         ).logits[:, 0]
 
-    def _prepare(self, crops: Sequence) -> dict[str, Any]:
+    def _prepare(self, crops: Sequence, prompt: str) -> dict[str, Any]:
         """The processor batch with its 3D positions, which take a loop over the crops: made
         on the CPU, where ``forward`` would sync the card at each."""
-        enc = self._processor_batch(crops, [self.prompt] * len(crops))
+        enc = self._processor_batch(crops, [prompt] * len(crops))
         pos, _ = self._net.model.get_rope_index(
             enc["input_ids"],
             image_grid_thw=enc["image_grid_thw"],
@@ -200,13 +200,14 @@ class FastReader(OcrReader):
         return {**{k: enc[k] for k in names}, "position_ids": pos}
 
     def _prepared(
-        self, crops: Sequence, batches: list[list[int]]
+        self, crops: Sequence, batches: list[list[int]], prompt: str
     ) -> Iterator[tuple[list[int], dict[str, Any]]]:
         with ThreadPoolExecutor(1) as pool:
             jobs: deque = deque()
             for i, idx in enumerate(batches):
                 for b in batches[i + len(jobs) : i + AHEAD + 1]:
-                    jobs.append(pool.submit(self._prepare, [crops[j] for j in b]))
+                    part = [crops[j] for j in b]
+                    jobs.append(pool.submit(self._prepare, part, prompt))
                 yield idx, jobs.popleft().result()
 
     def _read_batch(
@@ -276,10 +277,10 @@ class FastReader(OcrReader):
         return reads
 
     def read_raw_scored(
-        self, crops: Sequence, *, few_left: int | None = None
+        self, crops: Sequence, *, few_left: int | None = None, sub: bool = False
     ) -> list[tuple[str, float]]:
         """:meth:`OcrReader.read_raw_scored <anime_tools.ocr.reader.OcrReader.read_raw_scored>`
-        through the compiled step, with its ``few_left``."""
+        through the compiled step, with its ``few_left`` and ``sub``."""
         import torch
 
         k = self.few_left if few_left is None else few_left
@@ -293,8 +294,9 @@ class FastReader(OcrReader):
         out: list[tuple[str, float]] = [("", 0.0)] * len(crops)
         again: list[int] = []
         batches = cut_batches(crops, self.batch_size, self.min_edge)
+        prompt = self.sub_prompt if sub else self.prompt
         with torch.no_grad():  # an inference tensor cannot be marked dynamic
-            for idx, inputs in self._prepared(crops, batches):
+            for idx, inputs in self._prepared(crops, batches, prompt):
                 few = k if len(idx) >= 4 * k else 0
                 reads = self._read_batch(inputs, ends, skip, few)
                 for i, r in zip(idx, reads, strict=True):
@@ -303,7 +305,7 @@ class FastReader(OcrReader):
                     else:
                         out[i] = r
         if again:
-            rest = self.read_raw_scored([crops[i] for i in again], few_left=0)
+            rest = self.read_raw_scored([crops[i] for i in again], few_left=0, sub=sub)
             for i, r in zip(again, rest, strict=True):
                 out[i] = r
         return out

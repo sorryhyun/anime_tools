@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from anime_tools.ocr import fast_reader as F
-from anime_tools.ocr.reader import OcrReader
+from anime_tools.ocr.reader import PROMPT, SUB_PROMPT, OcrReader
 
 IMAGE, EOS, PAD, VOCAB = 5, 2, 0, 64
 
@@ -26,14 +26,15 @@ def test_batches_are_cut_by_area_and_by_patches():
 
 
 class _Proc:
-    """Left-padded ``3 image… 7 8`` prompts, a crop's size in patches its grid."""
+    """Left-padded ``3 image… 7 8`` prompts (``9 8`` for the secondary text), a crop's size
+    in patches its grid."""
 
     tokenizer = SimpleNamespace(
         eos_token_id=EOS, pad_token_id=PAD, decode=lambda ids: " ".join(map(str, ids))
     )
 
-    def apply_chat_template(self, *a, **kw):
-        return ""
+    def apply_chat_template(self, messages, **kw):
+        return messages[0]["content"][1]["text"]
 
     def __call__(self, *, text, images, **kw):
         import torch
@@ -41,7 +42,11 @@ class _Proc:
 
         rng = torch.Generator().manual_seed(0)
         grid = [(1, im.height // 14, im.width // 14) for im in images]
-        rows = [[3, *[IMAGE] * (h * w // 4), 7, 8] for _, h, w in grid]
+        ask = {PROMPT: 7, SUB_PROMPT: 9}
+        rows = [
+            [3, *[IMAGE] * (h * w // 4), ask[t], 8]
+            for t, (_, h, w) in zip(text, grid, strict=True)
+        ]
         n = max(map(len, rows))
         ids = torch.tensor([[PAD] * (n - len(r)) + r for r in rows])
         pixels = [
@@ -120,6 +125,10 @@ def test_reads_are_the_plain_readers(few_left, monkeypatch):
     assert [t for t, _ in got] == [t for t, _ in plain]
     assert [c for _, c in got] == pytest.approx([c for _, c in plain], abs=1e-3)
     assert fast.read_raw_scored([]) == []
+    sub = OcrReader(model=_model("sdpa"), **kw).read_raw_scored(crops, sub=True)
+    assert [t for t, _ in sub] != [t for t, _ in plain]
+    got = fast.read_raw_scored(crops, sub=True)
+    assert [t for t, _ in got] == [t for t, _ in sub]
 
 
 def test_an_unmerged_lora_is_read_through():

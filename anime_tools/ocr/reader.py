@@ -38,8 +38,7 @@ doujin SFX 405 / 593, KO 32 / 48 and ZH 36 / 50, at about twice v8's crops a sec
 first 1.8 reader: 740 added tokens, no ruby (it reads past furigana), a 37,632 px floor.
 On the same crops: COO SFX 81.0 %, speech 95.6 %, doujin SFX 420 / 593, KO 31 and ZH 31
 (catalog row ``ocr_reader_18_v1_preview``). Its crops are detector
-boxes grown by min(0.12 · long, 0.3 · short, 4 px) (:func:`tight_pad_box`); the model's
-second prompt, ``OCR2:`` for a box's smaller text, is not read here. It reads ``♡`` /
+boxes grown by min(0.12 · long, 0.3 · short, 4 px) (:func:`tight_pad_box`). It reads ``♡`` /
 ``ー`` / small kana natively, vertical or horizontal, so it needs no symbol patching, and
 returns a block's line breaks as ``\\n`` (v4 and earlier joined the lines with a space).
 
@@ -51,6 +50,11 @@ cuts its own (:meth:`OcrReader.read_scored`) cuts them with :meth:`OcrReader.cro
 :meth:`OcrReader.crop_rect`, the one spelling of the margin a version was trained on —
 a margin written into a consumer stays the one it had when it was written. Batch by
 area; a batch closes once :data:`FEW_LEFT` crops or fewer are still writing.
+
+A crop's secondary text (an aside at a balloon's edge, a word beside the main lettering, a
+second SFX) is not in its read: the 1.8 readers answer a second prompt for it
+(:data:`SUB_PROMPT`), asked with ``sub=True`` on any read. ``None`` is then a crop with
+nothing besides its main text. Each prompt is a read of its own, at its own cost.
 
 To score a known text on a crop rather than read one (teacher forcing),
 :meth:`OcrReader.encode` builds the same processor batch the read does with the text
@@ -108,6 +112,9 @@ from anime_tools.downloads import (
 )
 
 PROMPT = "OCR:"
+SUB_PROMPT = "OCR2:"
+"""The prompt for a crop's secondary text, one item per line (``sub=True``). The 1.8 readers
+are trained on it."""
 """The crop task of the base model's chat template; the fine-tune kept it."""
 
 DEFAULT_VERSION = "1.8-v1.2"
@@ -751,11 +758,19 @@ class OcrReader:
         processor, and templating it per batch was a tokenizer round trip inside
         the read loop.
         """
+        return self._template(PROMPT)
+
+    @cached_property
+    def sub_prompt(self) -> str:
+        """:attr:`prompt` for the secondary text (:data:`SUB_PROMPT`)."""
+        return self._template(SUB_PROMPT)
+
+    def _template(self, prompt: str) -> str:
         return self.processor.apply_chat_template(
             [
                 {
                     "role": "user",
-                    "content": [{"type": "image"}, {"type": "text", "text": PROMPT}],
+                    "content": [{"type": "image"}, {"type": "text", "text": prompt}],
                 }
             ],
             add_generation_prompt=True,
@@ -778,9 +793,15 @@ class OcrReader:
             },
         )
 
-    def encode(self, crops: Sequence, texts: Sequence[str] | None = None):
+    def encode(
+        self,
+        crops: Sequence,
+        texts: Sequence[str] | None = None,
+        *,
+        sub: bool = False,
+    ):
         """The processor batch the reader reads ``crops`` (BGR ``uint8``) from,
-        on :attr:`device`.
+        on :attr:`device`. ``sub``: with the prompt for the secondary text.
 
         Without ``texts`` it is exactly what :meth:`read_raw_scored` hands
         ``generate``. With them, each crop's text and the EOS follow its prompt,
@@ -797,16 +818,13 @@ class OcrReader:
         """
         import torch
 
+        prompt = self.sub_prompt if sub else self.prompt
         if texts is None:
-            return self._processor_batch(crops, [self.prompt] * len(crops)).to(
-                self.device
-            )
+            return self._processor_batch(crops, [prompt] * len(crops)).to(self.device)
         if len(texts) != len(crops):
             raise ValueError(f"{len(crops)} crops, {len(texts)} texts")
         tok = self.processor.tokenizer
-        enc = self._processor_batch(
-            crops, [self.prompt + t + tok.eos_token for t in texts]
-        )
+        enc = self._processor_batch(crops, [prompt + t + tok.eos_token for t in texts])
         ids = enc["input_ids"]
         labels = torch.full_like(ids, IGNORE_INDEX)
         for r, t in enumerate(texts):
@@ -814,15 +832,17 @@ class OcrReader:
             if ids[r, -len(tail) :].tolist() == tail:
                 labels[r, -len(tail) :] = ids[r, -len(tail) :]
                 continue
-            n_prompt = self._processor_batch([crops[r]], [self.prompt])[
-                "input_ids"
-            ].shape[-1]
+            n_prompt = self._processor_batch([crops[r]], [prompt])["input_ids"].shape[
+                -1
+            ]
             n = int(enc["attention_mask"][r].sum()) - n_prompt
             labels[r, -n:] = ids[r, -n:]
         enc["labels"] = labels
         return enc.to(self.device)
 
-    def score(self, crops: Sequence, texts: Sequence[str]) -> list[list[float]]:
+    def score(
+        self, crops: Sequence, texts: Sequence[str], *, sub: bool = False
+    ) -> list[list[float]]:
         """How sure the reader is of a known text on each crop: per crop, the
         probability it puts on each of the text's tokens and then on the EOS,
         teacher-forced (:meth:`encode`), in input order. No gradient; a
@@ -839,7 +859,7 @@ class OcrReader:
         order = _by_area(crops)
         for s in range(0, len(order), self.batch_size):
             idx = order[s : s + self.batch_size]
-            enc = self.encode([crops[i] for i in idx], [texts[i] for i in idx])
+            enc = self.encode([crops[i] for i in idx], [texts[i] for i in idx], sub=sub)
             labels = enc.pop("labels")
             keep = int((labels != IGNORE_INDEX).sum(1).max()) + 1
             with torch.inference_mode():
@@ -854,10 +874,11 @@ class OcrReader:
         return out
 
     def read_raw_scored(
-        self, crops: Sequence, *, few_left: int | None = None
+        self, crops: Sequence, *, few_left: int | None = None, sub: bool = False
     ) -> list[tuple[str, float]]:
         """Every crop's raw decode with its confidence (BGR ``uint8`` arrays
         in, ``(text, confidence)`` out), in input order. Unguarded — :meth:`read_scored` is the one to call.
+        ``sub``: the secondary text (:data:`SUB_PROMPT`), ``""`` where there is none.
 
         A batch of at least four times ``few_left`` crops (:attr:`few_left` when
         ``None``, 0 = off) closes once no more than ``few_left`` of its crops are still
@@ -890,7 +911,7 @@ class OcrReader:
         again: list[int] = []
         for s in range(0, len(order), self.batch_size):
             idx = order[s : s + self.batch_size]
-            inputs = self.encode([crops[i] for i in idx])
+            inputs = self.encode([crops[i] for i in idx], sub=sub)
             n = inputs["input_ids"].shape[-1]
             recorder = greedy()
             early = k > 0 and len(idx) >= 4 * k
@@ -924,15 +945,18 @@ class OcrReader:
                 ids, conf = token_confidence(toks.tolist(), probs, skip)
                 out[i] = (tok.decode(ids).strip(), conf)
         if again:
-            rest = self.read_raw_scored([crops[i] for i in again], few_left=0)
+            rest = self.read_raw_scored([crops[i] for i in again], few_left=0, sub=sub)
             for i, r in zip(again, rest, strict=True):
                 out[i] = r
         return out
 
-    def read_scored(self, crops: Sequence) -> list[tuple[str, float] | None]:
+    def read_scored(
+        self, crops: Sequence, *, sub: bool = False
+    ) -> list[tuple[str, float] | None]:
         """:meth:`read_raw_scored` through :func:`guard`: ``(text, confidence)``
-        per crop, or ``None`` for a crop the decoder ran away on."""
-        raws = self.read_raw_scored(crops)
+        per crop, or ``None`` for a crop the decoder ran away on or read nothing in.
+        ``sub``: the crops' secondary text instead of their main text."""
+        raws = self.read_raw_scored(crops, sub=sub)
         out: list[tuple[str, float] | None] = []
         for (raw, conf), c in zip(raws, crops, strict=True):
             text = guard(
@@ -945,16 +969,21 @@ class OcrReader:
             out.append(None if text is None else (text, conf))
         return out
 
-    def read_boxes_scored(self, bgr, boxes: Sequence[Sequence[int]]) -> list:
+    def read_boxes_scored(
+        self, bgr, boxes: Sequence[Sequence[int]], *, sub: bool = False
+    ) -> list:
         """One page, many boxes: :meth:`crop` each, :meth:`read_scored` them all.
 
         One ``(text, confidence)`` or ``None`` per box (an empty box reads as
         ``None``). The margin is the version's (:meth:`crop_rect`); there is no
         ``pad`` to pass — 0.17 and earlier took one and ignored it from v7 on."""
-        return self.read_pages_scored([(bgr, boxes)])[0]
+        return self.read_pages_scored([(bgr, boxes)], sub=sub)[0]
 
     def read_pages_scored(
-        self, pages: Sequence[tuple[Any, Sequence[Sequence[int]]]]
+        self,
+        pages: Sequence[tuple[Any, Sequence[Sequence[int]]]],
+        *,
+        sub: bool = False,
     ) -> list[list]:
         """Many pages in one read: ``[(bgr, boxes), …]`` in, one
         :meth:`read_boxes_scored` answer per page out.
@@ -975,7 +1004,7 @@ class OcrReader:
                 if crop is not None and crop.size:
                     crops.append(crop)
                     owners.append((p, i))
-        for (p, i), r in zip(owners, self.read_scored(crops), strict=True):
+        for (p, i), r in zip(owners, self.read_scored(crops, sub=sub), strict=True):
             out[p][i] = r
         return out
 
@@ -994,6 +1023,7 @@ __all__ = [
     "PROMPT",
     "READER_VERSIONS",
     "SHAPE_FOLD",
+    "SUB_PROMPT",
     "V6",
     "V7",
     "V8",

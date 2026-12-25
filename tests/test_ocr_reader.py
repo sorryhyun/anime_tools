@@ -418,7 +418,7 @@ def test_a_page_read_cuts_through_the_readers_crop(monkeypatch):
     seen = []
     r = _bare(reader.V6)
     monkeypatch.setattr(
-        r, "read_scored", lambda crops: seen.extend(crops) or [None] * len(crops)
+        r, "read_scored", lambda crops, sub: seen.extend(crops) or [None] * len(crops)
     )
     bgr = np.zeros((200, 200, 3), np.uint8)
     assert r.read_boxes_scored(bgr, [(10, 10, 110, 60), (5, 5, 5, 5)]) == [None, None]
@@ -474,8 +474,9 @@ class _CharProc:
         self.tokenizer = _CharTok()
         self.calls = []
 
-    def apply_chat_template(self, *a, **kw):
-        return "P:"
+    def apply_chat_template(self, messages, **kw):
+        prompt = messages[0]["content"][1]["text"]
+        return {reader.PROMPT: "P:", reader.SUB_PROMPT: "S2:"}[prompt]
 
     def __call__(
         self, *, text, images, padding, padding_side, return_tensors, images_kwargs
@@ -511,6 +512,11 @@ def test_encode_is_the_reads_batch_and_masks_the_labels():
     assert labels[1] == [-100, -100, -100, -100, ord("b"), 2]
     with pytest.raises(ValueError):
         r.encode(crops, ["x"])
+
+    r.encode(crops, sub=True)
+    assert r.processor.calls[-1][0] == ["S2:", "S2:"]
+    enc = r.encode(crops, ["xyz", "ab"], sub=True)
+    assert enc["labels"][1].tolist() == [-100] * 5 + [ord("b"), 2]
 
 
 def test_score_is_each_label_tokens_probability():
