@@ -170,6 +170,10 @@ Opt-in `--part_prompts buttocks,hips,thighs` adds a body-part detection fallback
 `girl` prompt undershoots) for sheets built from headless close-up panels;
 part boxes skip mask-blanking and carry no identity tags.
 
+`--skip_done` (position and OCR) processes only images that are new or changed since the last
+`--apply` run and rebinds only clauses the stage itself wrote (`stages/_done.py`;
+`docs/position_captions.md`, "Running it").
+
 ### Apply & re-encode
 
 Dry-run by default from the CLI (`report.json` + `--crops`); `--apply` writes and must be

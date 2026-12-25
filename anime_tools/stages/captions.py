@@ -32,6 +32,7 @@ from anime_tools.captions.variants import (
 from anime_tools.contract import REPLAY_SHAPES
 
 from ._caption_io import read_caption, write_caption
+from ._done import follow_rows
 from ._preflight import resized_tree
 from ._progress import make_progress
 from ._report import (
@@ -399,6 +400,8 @@ def run_correct(req: CorrectRequest):
         progress=make_progress(50),
     )
     stats, rows = result.stats, result.rows
+    if req.apply:
+        follow_rows(dst, (r for r in rows if r.status != "skip:no-caption"))
 
     report_path = write_stage_report(
         resolve_path(req.report_dir),

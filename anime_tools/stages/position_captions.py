@@ -76,6 +76,14 @@ from anime_tools.stages.instance_detection import (
 
 from ._analysis import ANALYSIS_SUBDIR, clear_analysis, write_analysis
 from ._caption_io import write_caption
+from ._done import (
+    DONE,
+    DoneRecord,
+    caption_key,
+    images_left,
+    position_start,
+    stage_settings,
+)
 from ._preflight import resized_tree
 from ._progress import make_progress
 from ._report import (
@@ -553,6 +561,9 @@ def run_position_captions(
     promoted: Mapping[str, str] | None = None,
     analysis_dir: Path | None = None,
     master_dir: Path | None = None,
+    done: DoneRecord | None = None,
+    skip_done: bool = False,
+    audited: bool = False,
 ) -> tuple[list[ImageProposal], PositionCaptionStats]:
     """Walk the resized tree, propose clauses, and (with ``apply``) write them.
 
@@ -578,6 +589,13 @@ def run_position_captions(
     ``analysis_dir`` keeps each swept image's proposal and instance masks
     (:mod:`~anime_tools.stages._analysis`) — the GUI's analysis badge; an image
     the sweep walks but does not propose for loses the pair it had.
+
+    ``done`` is told of each image an ``apply`` run finishes, and with
+    ``skip_done`` decides which to leave alone
+    (:func:`~anime_tools.stages._done.position_start`); those keep their pair.
+    ``audited`` says the audit phase looked at the single-subject images, so they
+    are finished too. A proposal equal to the caption on disk is
+    ``skip:unchanged`` and writes nothing.
     """
     options = options or PositionCaptionOptions()
     stats = PositionCaptionStats()
@@ -589,11 +607,26 @@ def run_position_captions(
         resized_dir, source_dir, path_pattern, stats, progress, master_dir=master_dir
     ):
         image_path, rel, dst_caption, caption = item[:4]
+        image_rel = image_path.relative_to(resized_dir).as_posix()
+        if skip_done and done is not None:
+            start, reason = position_start(
+                done,
+                image_rel,
+                image_path,
+                caption,
+                males=options.bind_males,
+                audits=audited,
+            )
+            if start is None:
+                if reason != DONE:
+                    clear_analysis(analysis_dir, image_rel)
+                stats.skip(reason)
+                continue
+            caption = start
         promotion = promoted.get(rel.as_posix())
         if promotion is not None and promotion != caption:
             caption = promotion
             stats.promoted += 1
-        image_rel = image_path.relative_to(resized_dir).as_posix()
         ok, reason = is_candidate(caption, males=options.bind_males)
         if not ok:
             clear_analysis(analysis_dir, image_rel)
@@ -606,6 +639,10 @@ def run_position_captions(
                     dst_caption, caption, drop_variants=True, history_by=audit_by
                 )
                 stats.promoted_written += 1
+            if apply and done is not None and audited and reason == "single-subject":
+                done.mark(
+                    image_rel, image_path, caption=caption_key(caption), ours=False
+                )
             continue
         stats.candidates += 1
 
@@ -650,6 +687,15 @@ def run_position_captions(
                     dst_caption, caption, drop_variants=True, history_by=audit_by
                 )
                 stats.promoted_written += 1
+            if apply and done is not None:
+                # Clauses merged back for this pass are still in the file.
+                left = caption if promotion is not None else item.caption
+                done.mark(
+                    image_rel,
+                    image_path,
+                    caption=caption_key(left),
+                    ours=has_clauses(left),
+                )
             continue
         stats.proposed += 1
         stats.clause_tags += sum(len(i.tags) for i in proposal.instances)
@@ -661,7 +707,10 @@ def run_position_captions(
             stats.pin(reason)
         if token_count_fn is not None and proposal.proposed:
             proposal.tokens = token_count_fn(proposal.proposed)
-        if apply:
+        if proposal.proposed == proposal.target_before:
+            proposal.status = "skip:unchanged"
+            stats.skip("unchanged")
+        elif apply:
             write_caption(
                 dst_caption,
                 proposal.proposed,
@@ -669,6 +718,13 @@ def run_position_captions(
                 history_by=REPLAY_SHAPES["position"].history_by,
             )
             stats.written += 1
+        if apply and done is not None:
+            done.mark(
+                image_rel,
+                image_path,
+                caption=caption_key(proposal.proposed),
+                ours=True,
+            )
 
     return rows, stats
 
@@ -680,6 +736,7 @@ def flatten_captions(
     path_pattern: str | None = None,
     apply: bool = False,
     master_dir: Path | None = None,
+    done: DoneRecord | None = None,
 ) -> tuple[list[dict], PositionCaptionStats]:
     """Undo a rewrite: merge every caption's clauses back into its flat bag.
 
@@ -688,6 +745,9 @@ def flatten_captions(
 
     GOTCHA: hand-written clauses are flattened too — the pass can't tell them
     from generated ones. Hence the dry-run default.
+
+    ``done`` records what it flattened, so a ``--skip_done`` run does not bind it
+    straight back.
     """
     stats = PositionCaptionStats()
     rows: list[dict] = []
@@ -722,6 +782,13 @@ def flatten_captions(
                 history_by="flatten",
             )
             stats.written += 1
+            if done is not None:
+                done.mark(
+                    item.image_path.relative_to(resized_dir).as_posix(),
+                    item.image_path,
+                    caption=caption_key(flattened),
+                    ours=False,
+                )
     return rows, stats
 
 
@@ -778,6 +845,7 @@ def _run_flatten(req: PositionRequest, src: Path, dst: Path, report_dir: Path):
         master_dir=resolve_path(req.master),
         path_pattern=req.path_pattern,
         apply=req.apply,
+        done=DoneRecord(dst, "position", stage_settings(req)),
     )
     summary = {
         "mode": "flatten",
@@ -831,12 +899,18 @@ def run_position(req: PositionRequest):
     # Deferred, and only here: the audit phase's module imports this one.
     from anime_tools.stages.multiview_audit import run_audit_phase
 
-    # Both stay resident: the pipeline is per-image (detect -> crop -> tag), not
-    # two dataset-wide passes.
-    detect_fn, part_detect_fn, sam_model, sam_processor = build_detect_fn(
-        req.detection, device=req.device
-    )
-    tagger, vocabulary, _ckpt_dir = load_tagger(req)
+    left = frozenset(images_left(req)) if req.skip_done else None
+    detect_fn = part_detect_fn = tagger = vocabulary = None
+    sam_model = sam_processor = None
+    if left is None or left:
+        # Both stay resident: the pipeline is per-image (detect -> crop -> tag),
+        # not two dataset-wide passes.
+        detect_fn, part_detect_fn, sam_model, sam_processor = build_detect_fn(
+            req.detection, device=req.device
+        )
+        tagger, vocabulary, _ckpt_dir = load_tagger(req)
+    # After the load, which may have fetched the models the record names.
+    done = DoneRecord(dst, "position", stage_settings(req))
 
     token_count_fn = None
     if req.qwen3:
@@ -860,6 +934,7 @@ def run_position(req: PositionRequest):
         part_detect_fn=part_detect_fn,
         tagger=tagger,
         vocabulary=vocabulary,
+        only=left,
     )
 
     options = req.options()
@@ -869,7 +944,7 @@ def run_position(req: PositionRequest):
         master_dir=resolve_path(req.master),
         detect_fn=detect_fn,
         part_detect_fn=part_detect_fn,
-        tag_fn=tagger.predict,
+        tag_fn=tagger.predict if tagger else None,
         vocabulary=vocabulary,
         options=options,
         path_pattern=req.path_pattern,
@@ -879,6 +954,9 @@ def run_position(req: PositionRequest):
         progress=make_progress(200),
         promoted=promoted,
         analysis_dir=report_dir / ANALYSIS_SUBDIR,
+        done=done,
+        skip_done=req.skip_done,
+        audited=req.audits,
     )
     del sam_processor, sam_model
 

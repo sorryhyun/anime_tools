@@ -64,7 +64,7 @@ audit pins `min_instances=2` (`MultiviewRequest.MIN_INSTANCES`, applied by the s
 `requests.audit_options`) rather than exposing it. Validation lives in `__post_init__`
 (autotag mode, `--flatten` vs `--from_report`, the randomize tokenizers, resize tiers); a missing
 input tree is a `FileNotFoundError` the shell turns into `SystemExit`. `__init__.py` exposes all
-nineteen names lazily; `tests/test_registry_requests.py` round-trips every registered stage's
+twenty names lazily; `tests/test_registry_requests.py` round-trips every registered stage's
 request through its parser and imports the request half torch-poisoned;
 `tests/test_stage_requests.py` keeps the stage-specific pins.
 
@@ -216,6 +216,13 @@ Settings value each.
   under the trainer's daemon the same callback also streams every call to the job's
   `progress.jsonl` through `anime_tools/_progress.py`), `_report.py`, `replay.run_replay_cli` (reads
   `from_report` / `path_pattern` / `apply` off the request).
+- `_done.py` — `--skip_done` of the position and OCR stages: which images an `--apply` run
+  finished (`.position_done.jsonl` in `--dst`, `.ocr_done.jsonl` in `--ocr_dir`, a line per image
+  as it lands), and `images_left(req)`, the torch-free "what would this run take to its models" the
+  trainer asks before it fetches one. A request field not in `NOT_SETTINGS` counts as a setting. A
+  new stage that rewrites captions without meaning to have them bound again passes its rows to
+  `follow_rows`, as Correct and Tag groups do. It is not the analysis pair: that one is written by
+  dry runs, drawn by the GUI and cleared for an image with nothing to say.
 - `_caption_io.py` — `read_caption`/`write_caption`, the trailing-newline invariant, the
   `.variants.txt` drop, and `history_by`.
 - `_walk_captions.py` — the caption ladder, spelled once: `resolve_caption` (revised → the

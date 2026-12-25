@@ -18,7 +18,7 @@ it would have written.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -28,6 +28,7 @@ from anime_tools._progress import phase
 from anime_tools._walk import walk_images
 from anime_tools.captions.ocr_sidecar import OcrLine, write_ocr_for
 
+from ._done import DONE, DoneRecord, images_left, stage_settings
 from ._preflight import resized_tree
 from ._progress import make_progress
 from ._report import write_stage_report
@@ -92,6 +93,8 @@ def read_tree(
     path_pattern: str | None = None,
     apply: bool = False,
     progress: Callable[[int, int, str], None] | None = None,
+    done: DoneRecord | None = None,
+    only: Collection[str] | None = None,
 ) -> tuple[list[OcrProposal], OcrStats]:
     """Read every image in the resized tree and (with ``apply``) write its sidecar.
 
@@ -107,12 +110,19 @@ def read_tree(
     (:meth:`~anime_tools.ocr.OcrEngine.read_iter`) — handing it the run in slices
     would only starve its prefetch, and there is nothing to gain by it, since the
     loop below already writes and reports per image.
+
+    ``only`` (posix paths under ``resized_dir``) leaves the other images out,
+    counted as done. ``done`` is told of each image once its sidecar is written.
     """
     stats = OcrStats()
     rows: list[OcrProposal] = []
 
     images = walk_images(resized_dir, recursive=True, pattern=path_pattern)
     stats.seen = len(images)
+    if only is not None:
+        images = [p for p in images if p.relative_to(resized_dir).as_posix() in only]
+        if len(images) < stats.seen:
+            stats.skipped[DONE] = stats.seen - len(images)
     stream = (
         read_iter_fn(images)
         if read_iter_fn is not None
@@ -142,6 +152,8 @@ def read_tree(
         if apply:
             write_ocr_for(ocr_dir, rel.with_suffix(".txt"), lines)
             stats.sidecars += 1
+            if done is not None:
+                done.mark(rel.as_posix(), image_path, text=bool(lines))
 
     return rows, stats
 
@@ -187,18 +199,8 @@ def _vl_engine(
     )
 
 
-def run_ocr(req: OcrRequest):
-    """Read the text in every resized image and (with ``apply``) write the
-    ``{stem}.ocr.txt`` sidecars. Returns ``(rows, stats)``.
-
-    One path: the AnimeText detector boxes every page (detect-only), the manga
-    VL reader reads every box, and what came back is the sidecar. Both run on
-    torch, so both take the one device this run resolved.
-    """
-    resized_dir = resized_tree(req.dst)
-    ocr_dir = resolve_path(req.ocr_dir)
-    report_dir = resolve_path(req.report_dir)
-
+def _load(req: OcrRequest, resized_dir: Path) -> OcrEngine:
+    """The detector and the reader, on the one device this run resolves."""
     # Deferred: torch is the heaviest thing either model touches.
     from anime_tools._device import resolve_device
     from anime_tools.ocr import load_ocr
@@ -212,16 +214,35 @@ def run_ocr(req: OcrRequest):
             max_boxes=req.max_boxes,
             det_conf=req.det_conf,
         )
-    engine = _vl_engine(req, engine, resized_dir, device)
+    return _vl_engine(req, engine, resized_dir, device)
+
+
+def run_ocr(req: OcrRequest):
+    """Read the text in every resized image and (with ``apply``) write the
+    ``{stem}.ocr.txt`` sidecars. Returns ``(rows, stats)``.
+
+    One path: the AnimeText detector boxes every page (detect-only), the manga
+    VL reader reads every box, and what came back is the sidecar. Both run on
+    torch, so both take the one device this run resolved. ``--skip_done`` reads only
+    the images :mod:`._done` does not know, and loads neither for none.
+    """
+    resized_dir = resized_tree(req.dst)
+    ocr_dir = resolve_path(req.ocr_dir)
+    report_dir = resolve_path(req.report_dir)
+
+    left = frozenset(images_left(req)) if req.skip_done else None
+    engine = None if left is not None and not left else _load(req, resized_dir)
 
     rows, stats = read_tree(
         resized_dir=resized_dir,
         ocr_dir=ocr_dir,
-        read_fn=engine.read,
-        read_iter_fn=engine.read_iter,
+        read_fn=engine.read if engine else lambda _path: [],
+        read_iter_fn=engine.read_iter if engine else None,
         path_pattern=req.path_pattern,
         apply=req.apply,
         progress=make_progress(25, first=True),
+        done=DoneRecord(ocr_dir, "ocr", stage_settings(req)),
+        only=left,
     )
 
     report_path = write_stage_report(

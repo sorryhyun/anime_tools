@@ -60,6 +60,7 @@ from anime_tools.stages._options import (
 from anime_tools.stages.instance_detection import Detection, crop_instance
 
 from ._analysis import ANALYSIS_SUBDIR, clear_analysis, write_analysis
+from ._done import DONE
 from ._preflight import resized_tree
 from ._progress import make_progress
 from ._report import (
@@ -494,13 +495,15 @@ def run_multiview_audit(
     suggest_counts: bool = False,
     analysis_dir: Path | None = None,
     master_dir: Path | None = None,
+    only: Collection[str] | None = None,
 ) -> tuple[list[MultiviewFinding], MultiviewAuditStats]:
     """Walk the resized tree and report every under-counted caption.
 
     ``caption_path`` is reported relative so the caller can decide which tree to
     edit. No caption is written; ``analysis_dir`` keeps each finding and its
     instance masks (:mod:`~anime_tools.stages._analysis`), and clears the pair
-    of an image audited without one.
+    of an image audited without one. ``only`` (posix image paths) leaves the other
+    targets out, their pair included: the position stage's ``--skip_done``.
     """
     options = options or PositionCaptionOptions()
     stats = MultiviewAuditStats()
@@ -515,6 +518,9 @@ def run_multiview_audit(
         if not ok:
             clear_analysis(analysis_dir, image_rel)
             stats.skip(reason)
+            continue
+        if only is not None and image_rel not in only:
+            stats.skip(DONE)
             continue
         stats.audited += 1
 
@@ -654,6 +660,7 @@ def run_audit_phase(
     part_detect_fn,
     tagger,
     vocabulary,
+    only: Collection[str] | None = None,
 ):
     """The audit run as the position stage's first phase.
 
@@ -680,7 +687,7 @@ def run_audit_phase(
         source_dir=src,
         master_dir=resolve_path(req.master),
         detect_fn=detect_fn,
-        tag_fn=tagger.predict,
+        tag_fn=tagger.predict if tagger else None,
         vocabulary=vocabulary,
         options=req.audit_options(),
         path_pattern=req.path_pattern,
@@ -692,6 +699,7 @@ def run_audit_phase(
         multiview_threshold=req.multiview.multiview_threshold,
         identity_confidence=req.multiview.identity_confidence,
         suggest_counts=req.multiview.suggest_counts,
+        only=only,
     )
     promoted = (
         promotions(

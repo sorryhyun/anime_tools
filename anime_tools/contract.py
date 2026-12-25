@@ -235,6 +235,7 @@ TRAINER_IMPORTS: tuple[tuple[str, str], ...] = (
     ("anime_tools.ocr.reader", "OcrReader"),
     ("anime_tools.ocr.reread", "covered"),
     ("anime_tools.stages", "export_workspace"),
+    ("anime_tools.stages", "images_left"),
     ("anime_tools.stages", "release_models"),
     ("anime_tools.stages.captions", "write_corrected_preprocess_captions"),
     ("anime_tools.stages.detector", "build_detect_fn"),

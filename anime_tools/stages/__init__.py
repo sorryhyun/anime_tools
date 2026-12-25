@@ -7,7 +7,8 @@ the stage's own module — with the CLIs in ``cli/`` as shells over them. Both
 halves are exposed lazily (PEP 562) so the GUI server can name a request
 without importing a stage. ``release_models`` drops the per-process model caches
 a chain of in-process runs leaves resident (the tagger, SAM3) so a driver can
-hand the GPU on.
+hand the GPU on, and ``images_left`` says what a position or OCR request still has
+to do, before any model is there.
 """
 
 __all__ = [
@@ -21,6 +22,7 @@ __all__ = [
     "OcrRequest",
     "PositionRequest",
     "ResizeRequest",
+    "images_left",
     "release_models",
     "run_audit",
     "run_autotag",
@@ -33,6 +35,7 @@ __all__ = [
 ]
 
 _RUNNERS = {
+    "images_left": "_done",
     "release_models": "_models",
     "run_audit": "multiview_audit",
     "run_autotag": "autotag",

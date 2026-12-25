@@ -29,6 +29,7 @@ from anime_tools.captions.taxonomy import normalize_tag
 from anime_tools.contract import REPLAY_SHAPES
 
 from ._caption_io import write_caption
+from ._done import follow_rows
 from ._preflight import resized_tree
 from ._progress import make_progress
 from ._report import (
@@ -200,6 +201,8 @@ def run_drop_groups(req: DropGroupRequest):
         apply=req.apply,
         progress=make_progress(50),
     )
+    if req.apply:
+        follow_rows(dst, rows)
 
     report_path = write_stage_report(
         resolve_path(req.report_dir),

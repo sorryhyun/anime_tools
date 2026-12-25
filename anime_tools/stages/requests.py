@@ -128,6 +128,15 @@ def _off(default: bool, flag: str, *, help: str = "", group: str = "") -> bool:
     return arg(default, off=flag, help=help, group=group)
 
 
+def _skip_done() -> bool:
+    return arg(
+        False,
+        help="Leave out every image an earlier --apply run finished, unless its "
+        "pixels, the settings or (position) its caption changed since. With "
+        "nothing left no model is loaded. Default: do every image again",
+    )
+
+
 def _report_dir(default: str) -> str:
     return arg(default, help=f"Where report.json lands (default: {default})")
 
@@ -492,6 +501,7 @@ class PositionRequest(TaggerRequest, ReplayRequest):
         "run is backed out, and how the clause-free control corpus for a training "
         "A/B is built. Flattens hand-written clauses too.",
     )
+    skip_done: bool = _skip_done()
     detection: DetectionRequest = field(default_factory=DetectionRequest)
     multiview: MultiviewRequest = field(default_factory=MultiviewRequest)
     multiview_audit: str = arg(
@@ -993,6 +1003,7 @@ class OcrRequest(StageRequest):
     apply: bool = arg(
         False, help="Write the sidecars (default: dry run). Touches no caption"
     )
+    skip_done: bool = _skip_done()
     report_dir: str = _report_dir(f"{WS.REPORTS}/ocr")
     device: str | None = arg(None, help=DEVICE_HELP)
 

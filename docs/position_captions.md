@@ -310,6 +310,7 @@ $P                                     # dry run, whole dataset
 $P --crops --qwen3 models/text_encoders/qwen_3_06b_base.safetensors
 $P --path_pattern 'artist_a/*'         # scope a slice
 $P --apply                             # write (after the review)
+$P --apply --skip_done                 # only what is new or changed since
 $P --flatten --apply                   # undo: clauses → flat bag
 ```
 
@@ -322,6 +323,18 @@ Applying without a review step is safe — the master is untouched, the replaced
 text is kept as a `revised@N` version (a badge with an Undo in the GUI), and
 `--flatten --apply` reverses the pass — but the rewritten text is what trains
 until you look at it, so eyeball a dry run with `--crops` first.
+
+`--skip_done` leaves out every image an earlier `--apply` run finished, unless its
+pixels, the settings (models and clause policy included) or its caption changed
+since; with nothing left it loads no model. A caption that has clauses is bound
+again only when the stage wrote them and nobody has edited the caption since:
+the clauses go back into the bag first, and a pass that finds nothing to bind
+leaves the caption as it was. Clauses written by hand, or before the record
+existed, stay. The OCR text clause, Correct and Tag groups do not count as a
+changed caption. Without the flag every caption that has no clauses is swept,
+as ever. The record is `.position_done.jsonl` in `--dst`, written by every
+`--apply` run; the OCR stage takes the same flag and keeps `.ocr_done.jsonl` in
+`--ocr_dir`.
 
 Dry run is the default and writes nothing. It emits
 `workspace/captions/position/report.json`:
