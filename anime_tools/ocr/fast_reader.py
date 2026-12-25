@@ -6,8 +6,9 @@ behind the same calls (``read_scored``, ``read_pages_scored``, …)::
     reader = FastReader.load(device="cuda")
     reads = reader.read_scored(crops)
 
-It pays from some hundreds of crops on: the first read of a process also compiles the step
-(5 s on an RTX 5070 Ti, 18 s the first time on a machine).
+It pays from about a thousand crops on: the first read of a process also compiles the step
+(5 s on an RTX 5070 Ti, 18 s the first time on a machine). There, 1,024 small crops took 11.3 s
+with that and 6.0 s without, against ``OcrReader``'s 9.2 s at the same batch size.
 ``OcrReader`` needs no compile and is the one for a page at a time.
 
 * The batches are up to :data:`BATCH` crops, cut down for large crops to :data:`PATCHES`
