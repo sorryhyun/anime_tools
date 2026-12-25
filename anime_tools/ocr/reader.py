@@ -50,7 +50,7 @@ the OCR stage's detector: balloon lines and the SFX on the artwork alike);
 cuts its own (:meth:`OcrReader.read_scored`) cuts them with :meth:`OcrReader.crop` /
 :meth:`OcrReader.crop_rect`, the one spelling of the margin a version was trained on —
 a margin written into a consumer stays the one it had when it was written. Batch by
-area; a batch closes once :data:`FEW_LEFT` rows or fewer are still writing.
+area; a batch closes once :data:`FEW_LEFT` crops or fewer are still writing.
 
 To score a known text on a crop rather than read one (teacher forcing),
 :meth:`OcrReader.encode` builds the same processor batch the read does with the text
@@ -173,9 +173,9 @@ MAX_PIXELS = 1280 * 28 * 28
 """The vision tower's pixel budget per crop (the training and eval setting)."""
 
 FEW_LEFT = 4
-"""A generating batch closes once this many rows or fewer are still writing, and those
-rows are read again together at the end (:meth:`OcrReader.read_raw_scored`): a batch
-otherwise runs to its longest row. On the 5,117 Manga109 test crops at bs 64 it took a
+"""A generating batch closes once this many crops or fewer are still writing, and those
+crops are read again together at the end (:meth:`OcrReader.read_raw_scored`): a batch
+otherwise runs to its longest crop. On the 5,117 Manga109 test crops at bs 64 it took a
 read from 84.5 to 98.8 crops/s and changed 2 reads."""
 
 MIN_LENGTH_CAP = 12
@@ -346,7 +346,7 @@ def token_confidence(
     """The generated ids up to the first end-of-text / pad and the mean of
     their greedy probabilities.
 
-    ``tail`` is one row's generated ids in step order; ``step_probs[i]`` is the
+    ``tail`` is one crop's generated ids in step order; ``step_probs[i]`` is the
     probability the decoder put on the token it chose at step ``i`` (the
     softmax maximum under greedy decoding). The mean runs over the kept tokens
     only — the stop token is not part of the read — and an empty decode is
@@ -418,8 +418,8 @@ def _by_area(crops: Sequence) -> list[int]:
 
 @cache
 def _few_left_stop() -> type:
-    """The ``generate`` stopping criterion of :data:`FEW_LEFT`: every row stops once at
-    most ``k`` rows have no end token after the ``n`` prompt tokens. Built once, like
+    """The ``generate`` stopping criterion of :data:`FEW_LEFT`: every crop stops once at
+    most ``k`` crops have no end token after the ``n`` prompt tokens. Built once, like
     :func:`_greedy_recorder`."""
     import torch
     from transformers import StoppingCriteria
@@ -764,13 +764,13 @@ class OcrReader:
         ``generate``. With them, each crop's text and the EOS follow its prompt,
         and the batch carries ``labels``: the text's token ids and the EOS's at
         their positions, :data:`IGNORE_INDEX` everywhere else. Padding is on the
-        left, so every row's labels end at the last column — a forward with
+        left, so every crop's labels end at the last column — a forward with
         ``logits_to_keep=K`` (K = the longest label run + 1) covers them all,
         ``logits[:, :-1]`` against ``labels[:, -(K - 1):]``.
 
         The labels are the tail that tokenizing ``text + EOS`` alone gives. Where
         the text's first token merged with the prompt's last, so that tail is not
-        in the row, they are everything past the prompt's own length instead — as
+        in the input, they are everything past the prompt's own length instead — as
         the training collate takes them.
         """
         import torch
@@ -806,7 +806,7 @@ class OcrReader:
         teacher-forced (:meth:`encode`), in input order. No gradient; a
         differentiable loss builds its own forward over :meth:`encode`.
 
-        The product of a row is the probability of the whole read; its last
+        The product over a crop is the probability of the whole read; its last
         entry is how sure the reader is that the text ends there.
         """
         import torch
@@ -825,10 +825,10 @@ class OcrReader:
                 tgt = labels[:, -(keep - 1) :]
                 logp = logits.float().log_softmax(-1)
                 picked = logp.gather(-1, tgt.clamp_min(0)[..., None])[..., 0].exp()
-            for i, row, mask in zip(
+            for i, probs, mask in zip(
                 idx, picked.cpu(), (tgt != IGNORE_INDEX).cpu(), strict=True
             ):
-                out[i] = row[mask].tolist()
+                out[i] = probs[mask].tolist()
         return out
 
     def read_raw_scored(
@@ -838,9 +838,9 @@ class OcrReader:
         in, ``(text, confidence)`` out), in input order. Unguarded — :meth:`read_scored` is the one to call.
 
         A batch of at least four times ``few_left`` crops (:attr:`few_left` when
-        ``None``, 0 = off) closes once no more than ``few_left`` of its rows are still
-        writing; those rows are read again together at the end, to their end
-        (:data:`FEW_LEFT`). A row read again sits in another batch, so its left padding
+        ``None``, 0 = off) closes once no more than ``few_left`` of its crops are still
+        writing; those crops are read again together at the end, to their end
+        (:data:`FEW_LEFT`). A crop read again sits in another batch, so its left padding
         differs.
 
         The confidence is the mean, over the tokens the reader emitted, of the
@@ -895,11 +895,11 @@ class OcrReader:
                 if recorder.probs
                 else [[] for _ in idx]
             )
-            for i, row, probs, c in zip(idx, new, steps, cut, strict=True):
+            for i, toks, probs, c in zip(idx, new, steps, cut, strict=True):
                 if c:
                     again.append(i)
                     continue
-                ids, conf = token_confidence(row.tolist(), probs, skip)
+                ids, conf = token_confidence(toks.tolist(), probs, skip)
                 out[i] = (tok.decode(ids).strip(), conf)
         if again:
             rest = self.read_raw_scored([crops[i] for i in again], few_left=0)
