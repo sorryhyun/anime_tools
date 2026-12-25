@@ -19,8 +19,7 @@ runs `uv build`, and publishes a GitHub release with generated notes carrying `i
    `ci.yml` runs the same set with CPU torch (`uv sync --index …/whl/cpu`, all dependencies, no
    skipped torch tests; `ruff check` is advisory there because the rule set is user-level).
 2. Bump `version` in `pyproject.toml` (and `uv lock`), and move the `ANIME_TOOLS_VERSION=vX.Y.Z`
-   pin example in `README.md` and all four `gui/guidebooks/*.md` to the same tag —
-   `tests/test_doc_counts.py` fails on a stale one, so run it after the bump, not before. Commit.
+   pin example in `README.md` and all four `gui/guidebooks/*.md` to the same tag. Commit.
 3. `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push origin main vX.Y.Z`.
 4. Watch the `release` workflow; the release page should show the four files.
 

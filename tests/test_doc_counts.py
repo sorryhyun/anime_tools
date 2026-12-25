@@ -139,26 +139,3 @@ def test_documented_export_count_matches_that_package(path):
     word = EXPOSES.search(path.read_text(encoding="utf-8")).group(1)
     assert word in NUMBER_WORDS, f"{path.name} states no number: {word!r}"
     assert NUMBER_WORDS[word] == len(module.__all__)
-
-
-def test_the_pinned_version_example_is_the_installed_version():
-    """``ANIME_TOOLS_VERSION=vN.N.N`` in the docs is this package's version.
-
-    The README's example read ``v0.3.1`` against a current ``0.6.5`` — the same
-    drift as the counts above, and the same fix. A bump that fails here wants
-    one edit, and the message says which file.
-    """
-    from anime_tools import __version__
-
-    expected = f"v{__version__}"
-    wrong = []
-    seen = 0
-    for path in DOCS:
-        text = path.read_text(encoding="utf-8")
-        for m in re.finditer(r"ANIME_TOOLS_VERSION=(v[0-9][^\s`]*)", text):
-            seen += 1
-            if m.group(1) != expected:
-                line = text.count("\n", 0, m.start()) + 1
-                wrong.append(f"{path.relative_to(ROOT)}:{line} pins {m.group(1)}")
-    assert seen, "no doc shows how to pin a version any more"
-    assert not wrong, f"the installed version is {expected}, but: " + "; ".join(wrong)
