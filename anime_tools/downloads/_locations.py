@@ -47,6 +47,19 @@ OCR_READER_ADAPTER_FILES = ("adapter_config.json", "adapter_model.safetensors")
 OCR_READER_LM_FILE = "lm.safetensors"
 OCR_READER_VOCAB_FILE = "vocab.safetensors"
 
+# The manga translator: the one int8 file its loader reads, and what stands beside it.
+HY_MT3_WEIGHTS = "hy_mt3_7b_manga_ja_ko_int8_convrot.safetensors"
+HY_MT3_FILES = (
+    HY_MT3_WEIGHTS,
+    "config.json",
+    "generation_config.json",
+    "chat_template.jinja",
+    "special_tokens_map.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "LICENSE.txt",
+)
+
 # The AnimeText detector's weight file (the row fetches it with ``threshold.json``).
 ANIMETEXT_WEIGHTS = "model.pt"
 

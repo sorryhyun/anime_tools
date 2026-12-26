@@ -186,7 +186,7 @@ it signed in as the same account.
 Nothing has to be pre-fetched: every stage fetches what it needs on first use. The
 Models & weights dialog (☰ → Models & weights) lists one row per checkpoint — what it is
 for, whether it is installed, where it lands — grouped under packs, the sets that install
-together: Tagger, Danbooru tag DB, Masking, OCR, Grouping. Each
+together: Tagger, Danbooru tag DB, Masking, OCR, Grouping, Translation. Each
 pack header has a Download pack button, each row its own Download, and the bar at the
 bottom Download all N missing. A download runs as an ordinary job, one at a time, sharing the
 slot with the stages. The buttons only move the wait, and any gated-repo refusal, to a moment you

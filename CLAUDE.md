@@ -90,6 +90,9 @@ Files dropped onto the GUI go to `workspace/_temp/`, a curation home of its own 
 roots laid out again under it) that GUI runs over it run inside; Export refuses it, and clearing
 it is `rmtree`. Nothing there is part of the dataset.
 
+`python -m anime_tools.translate` (manga pages to Korean) is not a stage: it reads a folder of
+original pages and writes `workspace/translate/<work>/`, which no stage reads and Export leaves out.
+
 `python -m anime_tools.workspace.migrate` moves a pre-workspace tree over. Any `--apply` that
 touches captions must be followed by the trainer's TE re-encode.
 
@@ -205,6 +208,7 @@ Each of these is implemented in one package but bites from any of them.
 | `anime_tools/gui/` — schema/argv binding, dataset ladder, jobs, settings | `anime_tools/gui/CLAUDE.md` |
 | `frontend/` — the Solid browser half | `frontend/CLAUDE.md` |
 | `anime_tools/ocr/` + `stages/ocr.py` — the AnimeText text-block detector over the resized tree, every box read by `ocr/reader.py`, the manga VL crop reader (fine-tuned PaddleOCR-VL-1.6, decode guard built in); `ocr/fast_reader.py` is the same reader for bulk reads (a compiled decode step) | `anime_tools/stages/CLAUDE.md`; the sidecar rule in the `captions` skill; `ocr/reader.py`'s module doc |
+| `anime_tools/translate/` — manga pages to Korean, a tool beside the stages | `anime_tools/translate/CLAUDE.md`; `docs/translate.md` |
 | `anime_tools/exclude/` — taking an image out of the pipeline, and its ⊘ button | this file's "Where things get written"; `anime_tools/gui/CLAUDE.md` |
 | `anime_tools/downloads/` — adding or moving a weight | the `model-catalog` skill |
 | `anime_tools/update.py` — the self-update and its GUI pane | the `release` skill; `anime_tools/gui/CLAUDE.md` |

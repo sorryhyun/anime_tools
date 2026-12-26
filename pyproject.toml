@@ -80,6 +80,14 @@ mask = [
     "matplotlib",
     "opencv-python>=4.11",
 ]
+# Manga pages to Korean (anime_tools.translate): the OCR above and Hy-MT3 on comfy-kitchen's
+# int8 kernel. Not in `all`: it needs an NVIDIA card and a newer transformers than the rest
+# (5.17 renamed the continuous batching's `page_size`, 5.26 is what it is tested on).
+translate = [
+    "anime-tools[ocr]",
+    "transformers>=5.26",
+    "comfy-kitchen>=0.2.43",
+]
 all = [
     "anime-tools[ocr,tagger,group,mask]",
     # Split on the platform so the checkout's lock forks there: Windows takes torch from
@@ -165,6 +173,7 @@ include = ["anime_tools*"]
 [tool.setuptools.package-data]
 "anime_tools.captions" = ["data/*.yaml"]
 "anime_tools.gui" = ["static/*", "guidebooks/*.md"]
+"anime_tools.translate" = ["data/*.jsonl"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

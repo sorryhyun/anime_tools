@@ -33,4 +33,5 @@ behind ☰ → 📖 in the language the panel is in, and only `anime_tools*` shi
 | [position_captions.md](position_captions.md) | Position captions — the clause grammar, the four gates and five move rules, SAM3 detection, knobs and skip reasons |
 | [multiview_audit.md](multiview_audit.md) | Multiview audit — finding untagged `multiple views` in the caption master |
 | [grouping.md](grouping.md) | Near-twin grouping — PE-Spatial features, `groups.json`, the feature cache, custom embedders, decensor match tools |
+| [translate.md](translate.md) | Manga translation (not a stage) — a folder of Japanese pages to Korean, the glossary of a work, flags |
 | [masking.md](masking.md) | Training masks — SAM3 subject masks, merge, where a mask lives |

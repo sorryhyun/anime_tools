@@ -28,6 +28,7 @@ from anime_tools.downloads._locations import (
     DEFAULT_SAM3_CHECKPOINT,
     DEFAULT_SUBJECT_PROMPT_EMBED,
     DEFAULT_TAGGER_DIR,
+    HY_MT3_FILES,
     OCR_READER_18_FILES,
     OCR_READER_ADAPTER_FILES,
     OCR_READER_LM_FILE,
@@ -375,6 +376,21 @@ def catalog() -> tuple[Asset, ...]:
             "onto the artwork; every box it finds is read by the manga VL reader. "
             "Fetched on first use, never bundled: weights GPL-3.0, training data "
             "CC-BY-NC-SA-4.0 — a shipped build defaulting to it is a licence call.",
+        ),
+        Asset(
+            id="manga_translator",
+            pack="translate",
+            title="Manga translator (Hy-MT3-7B, Japanese to Korean, int8)",
+            # lr7b_1225_1845 ep2, merged before the int8
+            repo="sorryhyun/hy-mt3-manga-lora",
+            files=HY_MT3_FILES,
+            revision="b9c753ccac13e961fd4cc680754bee9b6a1ce78f",
+            dest=resolve_path("models/hy_mt3_7b_manga_ja_ko"),
+            used_by="Manga translation (python -m anime_tools.translate)",
+            stages=(),
+            notes="7.5 GB, Apache-2.0. Hy-MT3-7B with a LoRA trained on 3,903 balloons of "
+            "fan-translated doujinshi merged in, in int8 (W8A8, ConvRot). Translates text, "
+            "not images; needs an NVIDIA card and the translate extra.",
         ),
     )
 

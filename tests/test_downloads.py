@@ -251,6 +251,7 @@ def test_every_row_names_a_pack_and_every_pack_is_known():
         "masking",
         "ocr",
         "grouping",
+        "translate",
     ]
     assert DL.by_id()["danbooru_tags"].pack == "tags"
 
