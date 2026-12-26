@@ -73,6 +73,7 @@ const ko: Dict = {
     flagPending: "마지막 실행이 이 이미지를 바꿨습니다",
     flagResized: "resized — workspace/resized에 이 이미지가 있습니다",
     flagMask: "마스크 있음",
+    flagOcr: "텍스트 있음 — OCR 스테이지가 이 이미지에서 텍스트 박스를 찾았습니다",
     flagExcluded:
       "제외됨 — 파일이 workspace/_excluded로 옮겨졌고, resize가 건너뛰며, 내보내기는 _excluded/ 아래에 발행합니다",
     root: "(최상위)",

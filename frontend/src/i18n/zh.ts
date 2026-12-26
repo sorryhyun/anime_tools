@@ -73,6 +73,7 @@ const zh: Dict = {
     flagPending: "上一次运行改动了这张图片",
     flagResized: "resized — workspace/resized 中有这张图",
     flagMask: "有掩膜",
+    flagOcr: "有文字 — OCR 阶段在这张图片中检测到文本框",
     flagExcluded:
       "已排除 — 文件已移到 workspace/_excluded，resize 会跳过它，导出会发布到 _excluded/ 下",
     root: "（根目录）",

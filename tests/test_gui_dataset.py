@@ -58,6 +58,7 @@ def test_listing_joins_the_three_trees(client):
         },
         "resized": False,  # resize has not run over this one
         "mask": True,  # flat masks/{stem}_mask.png is the legacy fallback
+        "ocr": False,  # no sidecar: the OCR stage found no text, or never ran
         "excluded": False,  # nobody has taken this image out of the pipeline
     }
     b = by_rel["sub/b.jpg"]
@@ -178,6 +179,11 @@ def test_published_ocr_shows_over_the_trainers_resized_copy(client, home):
     sidecar, and its boxes are drawn over ``<out>/resized``, whose pixels they
     are in; a workspace sidecar wins and draws over the workspace copy."""
     c, _ = client
+
+    def flags() -> dict[str, bool]:
+        return {i["rel"]: i["ocr"] for i in c.get("/api/dataset").json()["items"]}
+
+    assert flags() == {"a.png": False, "sub/b.jpg": False}
     sidecar = (
         "# anima caption ocr — auto-generated, do not hand-edit\n1\t1,1,4,4\t0.9\t{}\n"
     )
@@ -190,6 +196,8 @@ def test_published_ocr_shows_over_the_trainers_resized_copy(client, home):
     it = c.get("/api/dataset/item", params={"rel": "sub/b.jpg"}).json()
     assert [ln["text"] for ln in it["ocr"]] == ["あ"]
     assert it["ocr_base"]["path"] == "post_image_dataset/resized/sub/b.png"
+    # The sidebar's `T`, off the same lookup as the panel's lines.
+    assert flags() == {"a.png": False, "sub/b.jpg": True}
 
     ws = home / "workspace" / "ocr" / "sub"
     ws.mkdir(parents=True)

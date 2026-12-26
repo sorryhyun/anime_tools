@@ -295,10 +295,13 @@ export interface DatasetItem {
       tree, so a row without it is invisible to every stage. */
   resized: boolean;
   mask: boolean;
+  /** The OCR stage found text in it: a pass that finds none leaves no sidecar,
+      so false is also an image the stage never ran on. */
+  ocr: boolean;
   /** Curation took this image out of the pipeline: its files have moved to
       `workspace/_excluded/` and `resize` skips it, so no stage will touch it
       again and Export publishes it under `<out>/_excluded/`. Which is also why
-      `resized` and `mask` are false on such a row — they moved with it. */
+      `resized`, `mask` and `ocr` are false on such a row — they moved with it. */
   excluded: boolean;
 }
 

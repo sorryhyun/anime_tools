@@ -149,6 +149,11 @@ export function ImageNode(p: { ctx: TreeCtx; it: DatasetItem; depth: number; wit
             😷
           </span>
         </Show>
+        <Show when={p.it.ocr}>
+          <span class="flag ocr" title={t().tree.flagOcr}>
+            T
+          </span>
+        </Show>
       </span>
       <span class="caps">
         <For each={p.ctx.ladder()}>

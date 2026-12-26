@@ -226,7 +226,7 @@ as the server, since that is where the window would appear; over the LAN there i
 ### 6.1 The sidebar is the dataset
 
 Every image under `(source_dir)/`, in its folders, with dots on the row for what exists:
-resized, has a mask, and one dot per caption rung. Under each image its captions form a
+resized, has a mask, has text (`T`), and one dot per caption rung. Under each image its captions form a
 ladder, oldest first:
 
 | Rung | File | Editable |

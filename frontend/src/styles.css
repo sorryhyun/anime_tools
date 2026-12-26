@@ -126,6 +126,8 @@ button.icon:hover { color:var(--fg) }
 /* `r` = the resized copy exists, in --ok because it lives in the dst tree, the
    same root the revised caption's dot is green for. */
 .flag.rz { color:var(--ok); font:600 13px var(--font-mono); line-height:1 }
+/* `T` = the OCR stage found text, in the colour its boxes are drawn in. */
+.flag.ocr { color:var(--accent); font:600 13px var(--font-mono); line-height:1 }
 /* This image is one the last Run changed. */
 .flag.prop { color:var(--accent); font-size:9px }
 /* Curation took this image out: the row dims, since none of the trees the other

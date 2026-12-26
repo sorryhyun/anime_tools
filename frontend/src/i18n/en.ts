@@ -106,6 +106,7 @@ const en = {
     flagPending: "the last run changed this image",
     flagResized: "resized — workspace/resized has this image",
     flagMask: "has a mask",
+    flagOcr: "has text — the OCR stage found text boxes in this image",
     flagExcluded:
       "excluded — its files moved to workspace/_excluded, resize skips it, and Export publishes it under _excluded/",
     root: "(root)",
