@@ -51,7 +51,8 @@ the work's series, from Wikidata. The series is read off the full names in the t
 `--series 鬼滅の刃` when that finds none.
 
 Lines that open with `#` are candidates and are not used: names that may be plain words, recurring
-words with the translation the model gives them, and furigana. To use one, take the `#` off and
+words that a dictionary does not have as plain ones, with the translation the model gives them, and
+furigana. To use one, take the `#` off and
 correct the Korean. Then translate again, without reading again:
 
 ```bash

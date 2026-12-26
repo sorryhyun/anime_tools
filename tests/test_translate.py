@@ -91,7 +91,17 @@ def test_names_are_found_whole_and_in_part():
     assert G.found("竈門炭治郎", entries) == [("竈門炭治郎", "카마도 탄지로")]
 
 
+def test_plain_words_are_no_candidates():
+    pytest.importorskip("sudachipy")
+    assert all(G.plain(w) for w in ("地方", "出来", "今日", "俺達", "ウイルス"))
+    assert not any(G.plain(w) for w in ("赫刀", "鬼殺隊", "西園寺公望"))
+    # the cap is on what is left, not on what the plain words leave of it
+    text = "今日、" * 9 + "赫刀、" * 3 + "鬼殺隊、" * 2
+    assert G.words(text, ()) == ["赫刀"]
+
+
 def test_the_draft_uses_the_names_and_only_lists_the_candidates(tmp_path):
+    pytest.importorskip("sudachipy")
     text = "炭治郎先生" + "柱合会議、" * 3
     table = G.of_series(text, ROWS, ["鬼滅の刃"])
     words = G.words(text, table)

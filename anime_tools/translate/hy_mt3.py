@@ -44,6 +44,7 @@ def check_available(device: str) -> None:
         )
     try:
         import comfy_kitchen  # noqa: F401
+        import sudachipy  # noqa: F401 - the glossary's, wanted once the pages are read
         from transformers import ContinuousBatchingConfig
 
         if "page_size" not in ContinuousBatchingConfig.__dataclass_fields__:

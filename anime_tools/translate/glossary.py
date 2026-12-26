@@ -6,8 +6,8 @@ The file is written once (:func:`draft`) and is the user's from then on. A line 
 
 * Used: the names of the series the work is of. The series is named by the caller, or read off
   the full names in the text (:func:`series_of`).
-* Candidates: names that may be plain words, recurring words with the translator's own reading of
-  them, and the furigana.
+* Candidates: names that may be plain words, recurring words that are not plain ones
+  (:func:`plain`) with the translator's own reading of them, and the furigana.
 
 ``data/names_ja_ko.jsonl`` is Wikidata's (CC0): every fictional character with a Japanese and a
 Korean label and a work it is in, fetched 2026-12-25.
@@ -153,12 +153,32 @@ def of_series(text: str, rows: Sequence[Mapping], series: Iterable[str]) -> Tabl
 # ---- the candidates -----------------------------------------------------
 
 
+@cache
+def _tokenizer() -> Any:
+    from sudachipy import Dictionary
+
+    return Dictionary(dict="small").create()
+
+
+def plain(word: str) -> bool:
+    """One word of Sudachi's dictionary that is no proper noun (地方, 出来), or a pronoun (俺達).
+    A work's own terms come apart (赫刀) or are not in it; one that is a plain word too (呼吸) goes
+    with them."""
+    m = _tokenizer().tokenize(word)
+    pos = [x.part_of_speech() for x in m]
+    if pos[0][0] == "代名詞":
+        return all(p[0] == "接尾辞" for p in pos[1:])
+    return len(m) == 1 and not m[0].is_oov() and pos[0][1] != "固有名詞"
+
+
 def words(text: str, table: Iterable[str]) -> list[str]:
-    """The kanji and katakana words ``text`` keeps using, less what ``table`` has."""
+    """The kanji and katakana words ``text`` keeps using, less what ``table`` has and the
+    :func:`plain` ones."""
     for ja in sorted(table, key=len, reverse=True):
         text = text.replace(ja, "\n")
     n = Counter(_WORD.findall(text))
-    return [w for w, k in n.most_common(MAX_WORDS) if k >= MIN_COUNT]
+    often = [w for w, k in n.most_common() if k >= MIN_COUNT and not plain(w)]
+    return often[:MAX_WORDS]
 
 
 def rubies(texts: Iterable[str]) -> Counter[tuple[str, str]]:

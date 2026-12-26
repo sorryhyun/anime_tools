@@ -87,6 +87,9 @@ translate = [
     "anime-tools[ocr]",
     "transformers>=5.26",
     "comfy-kitchen>=0.2.43",
+    # the glossary's candidates without the plain words (glossary.plain)
+    "sudachipy>=0.6.10",
+    "sudachidict-small",
 ]
 all = [
     "anime-tools[ocr,tagger,group,mask]",
