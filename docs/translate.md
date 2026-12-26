@@ -37,6 +37,13 @@ A folder with a name of one or two letters takes its parent's as well (`2404938/
 Each balloon is translated with the rest of its page as background, and its line breaks are kept.
 An aside at a balloon's edge is read and translated on its own, and shown under the main text.
 
+## Speed
+
+56 pages (817 balloons) on an RTX 5070 Ti, 2026-12-26: 70 s to load the reader and read, 69 s to
+translate, 13.7 GB of the card in use at most. With FlashAttention 2 installed the translation takes
+17 s; it is used when it is there and never fetched. The two word about one balloon in eight
+differently.
+
 ## The glossary
 
 The first run over a whole work writes `terms.tsv`. Lines in use are the names of the characters of
