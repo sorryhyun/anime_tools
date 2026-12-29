@@ -969,9 +969,11 @@ class OcrRequest(StageRequest):
         "PaddleOCR-VL-1.6 base, fetched on first use",
         group=VL_READER,
     )
-    vl_batch_size: int = arg(
-        32,
-        help="Crops per VL forward pass; the stage pools 8 batches of crops across pages per read",
+    vl_batch_size: int | None = arg(
+        None,
+        help="Crops per VL forward pass (default: 192 for a run of 200 images or more on "
+        "CUDA, which the compiled reader reads; 32 otherwise)",
+        type=int,
         group=VL_READER,
     )
     min_score: float = arg(

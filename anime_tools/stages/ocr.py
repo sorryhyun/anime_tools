@@ -37,6 +37,13 @@ if TYPE_CHECKING:
     from anime_tools.ocr import OcrEngine
     from anime_tools.stages.requests import OcrRequest
 
+FAST_IMAGES = 200
+"""Images from which a CUDA run is read by :class:`~anime_tools.ocr.FastReader`: at a manga
+page's five or so boxes, the thousand crops that pay for its compile."""
+BATCH = 32
+"""``--vl_batch_size``'s default for :class:`~anime_tools.ocr.reader.OcrReader`; the fast reader
+has its own."""
+
 
 @dataclass
 class OcrProposal:
@@ -159,25 +166,28 @@ def read_tree(
 
 
 def _vl_engine(
-    req: OcrRequest, engine: OcrEngine, resized_dir: Path, device: str
+    req: OcrRequest, engine: OcrEngine, resized_dir: Path, device: str, images: int
 ) -> OcrEngine:
     """The engine's boxes read by the manga VL reader, the text mask's uncovered
     components read too when ``--mask_dir`` names one
     (:class:`anime_tools.ocr.reread.RereadEngine`).
 
     Takes the device the runner resolved rather than probing again: the two
-    models cannot land on different ones. The engine itself is
+    models cannot land on different ones. ``images`` is how many the run reads:
+    from :data:`FAST_IMAGES` on CUDA the reader is the compiled one. The engine itself is
     :func:`anime_tools.ocr.reread.reread_engine`, the builder
     ``load_ocr(reader=…)`` uses too.
     """
-    from anime_tools.ocr.reader import OcrReader
+    from anime_tools.ocr import FastReader, OcrReader
     from anime_tools.ocr.reread import reread_engine
 
     print(f"Loading the manga VL reader {req.vl_reader} ({device})...", flush=True)
+    fast = device.startswith("cuda") and images >= FAST_IMAGES
+    batch = req.vl_batch_size or (None if fast else BATCH)
     with phase("load vl reader"):
-        reader = OcrReader.load(
+        reader = (FastReader if fast else OcrReader).load(
             device=device,
-            batch_size=req.vl_batch_size,
+            **({"batch_size": batch} if batch else {}),
             version=req.vl_reader,
             fold_hearts=True if req.fold_hearts else None,
         )
@@ -199,7 +209,7 @@ def _vl_engine(
     )
 
 
-def _load(req: OcrRequest, resized_dir: Path) -> OcrEngine:
+def _load(req: OcrRequest, resized_dir: Path, images: int) -> OcrEngine:
     """The detector and the reader, on the one device this run resolves."""
     # Deferred: torch is the heaviest thing either model touches.
     from anime_tools._device import resolve_device
@@ -214,7 +224,7 @@ def _load(req: OcrRequest, resized_dir: Path) -> OcrEngine:
             max_boxes=req.max_boxes,
             det_conf=req.det_conf,
         )
-    return _vl_engine(req, engine, resized_dir, device)
+    return _vl_engine(req, engine, resized_dir, device, images)
 
 
 def run_ocr(req: OcrRequest):
@@ -231,7 +241,12 @@ def run_ocr(req: OcrRequest):
     report_dir = resolve_path(req.report_dir)
 
     left = frozenset(images_left(req)) if req.skip_done else None
-    engine = None if left is not None and not left else _load(req, resized_dir)
+    images = (
+        len(walk_images(resized_dir, recursive=True, pattern=req.path_pattern))
+        if left is None
+        else len(left)
+    )
+    engine = None if left is not None and not left else _load(req, resized_dir, images)
 
     rows, stats = read_tree(
         resized_dir=resized_dir,

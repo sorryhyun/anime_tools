@@ -18,7 +18,7 @@ from anime_tools.captions.ocr_sidecar import (
     read_ocr,
     write_ocr_for,
 )
-from anime_tools.stages.ocr import number_lines, read_tree
+from anime_tools.stages.ocr import BATCH, FAST_IMAGES, number_lines, read_tree
 
 
 def line(
@@ -330,6 +330,44 @@ def test_the_ocr_stage_resolves_one_device_and_gives_it_to_both_models(
     )
     assert probes == [None]
     assert given == ["cuda:7", "cuda:7"]
+
+
+@pytest.mark.parametrize(
+    ("device", "images", "batch", "want"),
+    [
+        ("cuda", FAST_IMAGES, None, ("fast", None)),
+        ("cuda", FAST_IMAGES, 8, ("fast", 8)),
+        ("cuda", FAST_IMAGES - 1, None, ("plain", BATCH)),
+        ("cpu", FAST_IMAGES, None, ("plain", BATCH)),
+    ],
+)
+def test_a_long_cuda_run_is_read_by_the_compiled_reader(
+    device, images, batch, want, monkeypatch
+):
+    import anime_tools.ocr as ocr_pkg
+    from anime_tools.stages.ocr import _vl_engine
+    from anime_tools.stages.requests import OcrRequest
+
+    class _Reader:
+        batch_size = 192
+        read_boxes_scored = read_pages_scored = None
+
+    got = []
+
+    def loader(name):
+        def load(*, batch_size=None, **_kw):
+            got.append((name, batch_size))
+            return _Reader()
+
+        return type("Loader", (), {"load": staticmethod(load)})
+
+    monkeypatch.setattr(ocr_pkg, "FastReader", loader("fast"), raising=False)
+    monkeypatch.setattr(ocr_pkg, "OcrReader", loader("plain"), raising=False)
+    engine = _vl_engine(
+        OcrRequest(vl_batch_size=batch), object(), Path(), device, images
+    )
+    assert got == [want]
+    assert engine.window_crops == 1024
 
 
 def test_load_ocr_with_a_reader_reads_one_image_outside_any_workspace(

@@ -83,7 +83,10 @@ the area sort has a spread to sort."""
 
 WINDOW_BATCHES = 8
 """:func:`reread_engine`'s window, in reader batches: ``window_crops`` is this
-many times the reader's ``batch_size``."""
+many times the reader's ``batch_size``, up to :data:`WINDOW_MAX`."""
+
+WINDOW_MAX = 1024
+""":func:`reread_engine`'s largest window: the pages of its crops are held decoded."""
 
 NO_SCORE = 0.0
 """The ``score`` (or ``det``) of a line nothing stood behind — a read with no
@@ -483,7 +486,7 @@ def reread_engine(
 ) -> RereadEngine:
     """The one way an :class:`~anime_tools.ocr.reader.OcrReader` goes behind an
     engine: its scored reads, pooled across pages in windows of
-    :data:`WINDOW_BATCHES` of its batches. ``floors`` are the remaining
+    :data:`WINDOW_BATCHES` of its batches, :data:`WINDOW_MAX` crops at most. ``floors`` are the remaining
     :class:`RereadEngine` fields (``min_chars``, ``skip_en``, ``min_det``,
     ``min_score``, ``strip_symbols``, ``comp_min_side``, ``comp_max``).
 
@@ -494,7 +497,7 @@ def reread_engine(
         engine=engine,
         read_boxes=reader.read_boxes_scored,
         read_pages=reader.read_pages_scored,
-        window_crops=WINDOW_BATCHES * reader.batch_size,
+        window_crops=min(WINDOW_BATCHES * reader.batch_size, WINDOW_MAX),
         resized_dir=resized_dir,
         masks=masks,
         **floors,
@@ -509,6 +512,7 @@ __all__ = [
     "NO_SCORE",
     "WINDOW_BATCHES",
     "WINDOW_CROPS",
+    "WINDOW_MAX",
     "KindedReads",
     "Read",
     "ReadPages",

@@ -115,7 +115,7 @@ def stage(home, monkeypatch):
         tag_to_group={"blonde hair": "hair_color", "aqua hair": "hair_color"},
     )
 
-    def load_ocr(_req, _resized_dir):
+    def load_ocr(_req, _resized_dir, _images):
         s.loads += 1
         return s
 
