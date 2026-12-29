@@ -6,8 +6,16 @@ as ``はんぱん`` / ``でくv`` / nothing from the CTC stack this package reti
 :class:`OcrReader` is the reader for those lines and the speech alike: a crop
 in, a string out, no detection.
 
-**1.8-v1.2 (the default)** is 1.8-v1.1's model, task, crops and floor trained on the labels
-of 2026-12-22, with 1,053 added tokens (v1.1's and 311 more characters, 132 kanji and 177
+**1.8-v1.3 (the default)** is 1.8-v1.2's model, task, crops, floor and added tokens trained on
+the labels of 2026-12-29: some 24,000 more crops of Korean and Japanese doujinshi lettering, and
+2,000 crops set in type that hold the Hangul syllables rare in the labels (``v1.3/``, catalog
+row ``ocr_reader_18_v1_3``). On the same crops and folds: COO SFX 82.1 %, speech 95.3 %, doujin
+SFX 453 / 594 against v1.2's 436 on the labels of 2026-12-29, KO 35 / 48, ZH 36 / 50;
+JMangaBench_Hard 95.18 against v1.2's 94.84. A dakuten on a kana that takes none (``あ゙``, ``お゙``)
+is read in 46 of 56 doujin lines, v1.2 21.
+
+**1.8-v1.2 (opt-in, ``version="1.8-v1.2"``)**, the default of 0.22.x to 0.26.x, is 1.8-v1.1's
+model, task, crops and floor trained on the labels of 2026-12-22, with 1,053 added tokens (v1.1's and 311 more characters, 132 kanji and 177
 Hangul among them) (``v1.2/``, catalog row ``ocr_reader_18_v1_2``). On the same crops and
 folds: COO SFX 82.1 %, speech 95.1 %, doujin SFX 437 / 593, KO 34 / 48, ZH 35 / 50;
 JMangaBench_Hard 94.84 against v1.1's 94.16.
@@ -66,7 +74,7 @@ Every read passes :func:`guard`: an empty decode and a read longer than
 judged: lettering repeats (``오라`` × 10, ``ぎゃあああ``), and a repetition test
 threw away correct reads. :func:`length_cap` is torch-free.
 
-Weights are catalog rows (:mod:`anime_tools.downloads`): ``ocr_reader_18_v1_2`` (the
+Weights are catalog rows (:mod:`anime_tools.downloads`): ``ocr_reader_18_v1_3`` (the
 merged dir, 1.6 GB) for the default; the opt-in readers below are ``vl16_base`` (the
 Apache-2.0 PaddleOCR-VL-1.6 base, 1.9 GB) and their own row (tower LoRA 143 MB + LM
 layers 510 MB + ``vocab.safetensors`` from v8_preview on, the embedding and
@@ -117,7 +125,8 @@ SUB_PROMPT = "OCR2:"
 are trained on it."""
 """The crop task of the base model's chat template; the fine-tune kept it."""
 
-DEFAULT_VERSION = "1.8-v1.2"
+DEFAULT_VERSION = "1.8-v1.3"
+V18_V1_2 = "1.8-v1.2"
 V18_V1_1 = "1.8-v1.1"
 V18_V1 = "1.8-v1"
 V18_PREVIEW = "1.8-v1-preview"
@@ -127,6 +136,7 @@ V7 = "v7"
 V6 = "v6"
 READER_VERSIONS = (
     DEFAULT_VERSION,
+    V18_V1_2,
     V18_V1_1,
     V18_V1,
     V18_PREVIEW,
@@ -135,15 +145,16 @@ READER_VERSIONS = (
     V7,
     V6,
 )
-"""The readers :meth:`OcrReader.load` knows: 1.8-v1.2 and the opt-in 1.8-v1.1, 1.8-v1, 1.8-v1-preview, v8,
+"""The readers :meth:`OcrReader.load` knows: 1.8-v1.3 and the opt-in 1.8-v1.2, 1.8-v1.1, 1.8-v1, 1.8-v1-preview, v8,
 v8_preview and v7 (:func:`tight_pad_box` crops), and the opt-in v6 (:data:`CROP_PAD` crops)."""
-MERGED_VERSIONS = frozenset({DEFAULT_VERSION, V18_V1_1, V18_V1, V18_PREVIEW})
+MERGED_VERSIONS = frozenset({DEFAULT_VERSION, V18_V1_2, V18_V1_1, V18_V1, V18_PREVIEW})
 """The readers shipped as one model dir (base, tower LoRA, LM layers and added tokens
 merged, the processor at the reader's pixel floor); the rest are a LoRA dir over the
 1.6 base."""
 
 _CATALOG_ROW = {
-    DEFAULT_VERSION: "ocr_reader_18_v1_2",
+    DEFAULT_VERSION: "ocr_reader_18_v1_3",
+    V18_V1_2: "ocr_reader_18_v1_2",
     V18_V1_1: "ocr_reader_18_v1_1",
     V18_V1: "ocr_reader_18_v1",
     V18_PREVIEW: "ocr_reader_18_v1_preview",
@@ -1031,6 +1042,7 @@ __all__ = [
     "V18_PREVIEW",
     "V18_V1",
     "V18_V1_1",
+    "V18_V1_2",
     "OcrReader",
     "OcrReaderWeightsMissing",
     "crop_box",
