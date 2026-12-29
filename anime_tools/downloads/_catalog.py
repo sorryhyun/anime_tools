@@ -409,8 +409,9 @@ def catalog() -> tuple[Asset, ...]:
             title="Manga translator (Hy-MT3-7B, Japanese to Korean, int8)",
             # lr7b_1225_1845 ep2, merged before the int8
             repo="sorryhyun/hy-mt3-manga-lora",
+            subfolder="preview",
             files=HY_MT3_FILES,
-            revision="b9c753ccac13e961fd4cc680754bee9b6a1ce78f",
+            revision="13c4673158264bcb6a8681cf2942cba7fb838ee0",
             dest=resolve_path("models/hy_mt3_7b_manga_ja_ko"),
             used_by="Manga translation (python -m anime_tools.translate)",
             stages=(),
