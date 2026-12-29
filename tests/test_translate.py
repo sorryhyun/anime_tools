@@ -438,7 +438,7 @@ def test_batched_texts_come_out_as_one_at_a_time(tiny, monkeypatch):
 
     monkeypatch.setattr(continuous_api, "is_flash_attn_3_available", refuse)
     model = load_model(tiny[1], "cpu", "sdpa")
-    translator = Translator(model, CharTokenizer(), slots=2, kv_share=0.01)
+    translator = Translator(model, CharTokenizer(), slots=2, kv_share=0.03)
     page = ("どうしたの", "眠れなくて", "お茶でも")
     asks = [Ask(ja, page) for ja in page]
     steps = []
