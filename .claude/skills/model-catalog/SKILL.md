@@ -58,7 +58,8 @@ use it — never a hand-rolled `hf_download` + flatten.
 ## Packs
 
 `PACKS` (a tuple of `Pack(id, title, description)`, display order) is the vocabulary a Download
-button is a button for: `tagger`, `tags`, `masking`, `ocr`, `grouping`. Every
+button is a button for: `tagger`, `tags`, `masking`, `ocr`, `grouping`,
+`translate`. Every
 row names exactly one via `Asset.pack` (pinned by
 `test_every_row_names_a_pack_and_every_pack_is_known`;
 the id list itself is pinned too, because the trainer hides packs by id — its Models panel shows

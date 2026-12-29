@@ -186,7 +186,7 @@ it signed in as the same account.
 Nothing has to be pre-fetched: every stage fetches what it needs on first use. The
 Models & weights dialog (☰ → Models & weights) lists one row per checkpoint — what it is
 for, whether it is installed, where it lands — grouped under packs, the sets that install
-together: Tagger, Danbooru tag DB, Masking, OCR, Grouping. Each
+together: Tagger, Danbooru tag DB, Masking, OCR, Grouping, Translation. Each
 pack header has a Download pack button, each row its own Download, and the bar at the
 bottom Download all N missing. A download runs as an ordinary job, one at a time, sharing the
 slot with the stages. The buttons only move the wait, and any gated-repo refusal, to a moment you
@@ -226,7 +226,7 @@ as the server, since that is where the window would appear; over the LAN there i
 ### 6.1 The sidebar is the dataset
 
 Every image under `(source_dir)/`, in its folders, with dots on the row for what exists:
-resized, has a mask, and one dot per caption rung. Under each image its captions form a
+resized, has a mask, has text (`T`), and one dot per caption rung. Under each image its captions form a
 ladder, oldest first:
 
 | Rung | File | Editable |

@@ -75,6 +75,7 @@ const ja: Dict = {
     flagPending: "直前の実行がこの画像を変更しました",
     flagResized: "resized — workspace/resized にこの画像があります",
     flagMask: "マスクあり",
+    flagOcr: "テキストあり — OCR ステージがこの画像でテキストボックスを検出しました",
     flagExcluded:
       "除外済み — ファイルは workspace/_excluded に移動し、resize は飛ばし、エクスポートは _excluded/ の下に発行します",
     root: "（ルート）",

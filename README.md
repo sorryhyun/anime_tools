@@ -63,7 +63,8 @@ The bare package is the torch-free core (caption grammar, layout JSON, tag corre
 catalog, the GUI server). Each heavy part is an extra, and each extra names torch without a floor,
 so it leaves an existing torch alone: `ocr` (AnimeText + the PaddleOCR-VL reader), `tagger`,
 `group` (PE-Spatial), `mask` (SAM3). `all` is all four plus the torch floor the full install is
-tested on.
+tested on. `translate` ([manga pages to Korean](docs/translate.md), NVIDIA only) is separate from
+`all`.
 
 The repo is the product (kohya-ss/sd-scripts style): pin a tag, or use a
 `[tool.uv.sources]` path override for a live checkout.

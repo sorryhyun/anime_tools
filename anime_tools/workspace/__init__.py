@@ -11,6 +11,8 @@
         captions/<stage>/report.json    the diffs
         groups/groups.json
         export/report.json              the export ledger
+        translate/<work>/               manga pages in Korean (``anime_tools.translate``);
+                                        not part of the dataset
         _excluded/excluded.json         what was taken out of the pipeline
         _excluded/{resized,masks,ocr}/    and the files it was taken out of
         _temp/                          the GUI's drop area: a curation home of
@@ -93,6 +95,10 @@ front of it.
 text *in the picture*, so it can be published, deleted or regenerated without
 touching a caption.
 """
+
+TRANSLATE = f"{WORKSPACE}/translate"
+"""Where :mod:`anime_tools.translate` writes, a folder a work. No stage reads it and Export
+does not publish it."""
 
 MASKS_SAM = f"{WORKSPACE}/masks_sam"
 """The SAM3 generator's own output tree, and ``merge_masks``' default input.

@@ -66,6 +66,12 @@ PACKS: tuple[Pack, ...] = (
         "(PaddleOCR-VL-1.6 base + the SFX fine-tune).",
     ),
     Pack("grouping", "Grouping", "PE-Spatial-B16-512, the near-twin grouping tower."),
+    Pack(
+        "translate",
+        "Translation",
+        "Hy-MT3-7B for manga, Japanese to Korean (python -m anime_tools.translate). "
+        "Reads with the OCR pack; needs an NVIDIA card.",
+    ),
 )
 """Display order. A row's :attr:`Asset.pack` is one of these ids; the CLI and
 both GUIs accept a pack id wherever they accept a row id."""

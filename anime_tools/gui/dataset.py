@@ -279,11 +279,14 @@ def _row(
     ``captions`` is one flag per dotted :data:`CAPTION_LADDER` rung, one stat
     apiece so this stays cheap for a whole-dataset listing. ``resized`` is matched on *stem*
     (:func:`sibling_image`) and is a row flag rather than a caption dot: it says
-    whether the stages downstream of resize can see this image.
+    whether the stages downstream of resize can see this image. ``ocr`` is the
+    sidecar's existence and never its lines: the OCR stage deletes the file when
+    it finds no text, so a file is text found.
 
     ``excluded`` is told rather than looked up, since it is one set membership
     for the whole listing (:func:`excluded_entries`). It explains the rest of the
-    row: an excluded image has no resized copy and no mask, because they moved.
+    row: an excluded image has no resized copy, no mask and no OCR sidecar,
+    because they moved.
     """
     caps = caption_paths(roots, rel)
     parent = rel.parent.as_posix()
@@ -295,6 +298,7 @@ def _row(
         "captions": {r.kind: caps[r.kind].is_file() for r in CAPTION_LADDER if r.dot},
         "resized": sibling_image(roots.dst / rel.parent, rel.stem) is not None,
         "mask": mask_path(roots, rel) is not None,
+        "ocr": ocr_path(roots, rel) is not None,
         "excluded": excluded,
     }
 
